@@ -1,0 +1,21 @@
+// use prisma-8
+
+model Trabajo {
+  id      Int    @id @default(autoincrement())
+  titulo  String
+  cliente String
+  fecha   Date
+  creadoEl DateTime @default(now())
+  ingresos Ingreso[]
+}
+
+model Ingreso {
+  id        Int     @id @default(autoincrement())
+  trabajoId Int
+  trabajo   Trabajo @relation(fields: [trabajoId], references: [id], onDelete: Cascade)
+  concepto  String
+  monto     Decimal(precision: 12, scale: 2)
+  fecha     Date
+
+  @@index([trabajoId])
+}
