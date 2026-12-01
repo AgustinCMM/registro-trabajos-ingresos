@@ -1,0 +1,36 @@
+import { db } from "../prisma/db";
+
+// Registro de usuario
+export async function registerUserModel(
+  name: string,
+  username: string,
+  email: string,
+  password: string
+) {
+  const created = await db.orm.public.User.create({
+    name,
+    username,
+    email,
+    password,
+    role: "USER",
+    isActive: true,
+  });
+
+  return created;
+}
+
+// Busca un usuario por su correo electrónico
+export async function getUserByEmailModel(email: string) {
+  const result = await db.orm.public.User.where({
+    email,
+  }).first();
+
+  return result;
+}
+
+// Actualiza la fecha del último inicio de sesión del usuario
+export async function updateLastLoginModel(id: string) {
+  await db.orm.public.User.where({ id }).update({
+    lastLogin: new Date(),
+  });
+}
