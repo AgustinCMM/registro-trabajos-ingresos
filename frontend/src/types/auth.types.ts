@@ -1,0 +1,30 @@
+// Datos públicos del usuario que devuelve el backend
+export interface User {
+  id: string;
+  name: string;
+  username: string;
+  email: string;
+  role: 'USER' | 'ADMIN';
+}
+
+// Datos enviados en POST /users/register
+export interface RegisterPayload {
+  name: string;
+  username: string;
+  email: string;
+  password: string;
+}
+
+// Datos enviados en POST /users/login
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+// Respuesta esperada del backend al iniciar sesión correctamente
+export interface AuthResponse {
+  status: number;
+  token?: string;
+  user?: User;
+  message?: string;
+}
