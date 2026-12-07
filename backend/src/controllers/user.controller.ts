@@ -25,3 +25,9 @@ export async function getAllUsersController(req: AuthRequest, res: Response) {
   const response = await userService.getAllUsersService();
   res.status(response.status).json(response);
 }
+
+// Controlador para PUT /me
+export async function updateUserProfileController(req: AuthRequest, res: Response) {
+  const response = await userService.updateUserProfileService(req);
+  res.status(response.status).json(response);
+}

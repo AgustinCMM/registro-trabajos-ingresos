@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getCurrentUserRequest, logoutRequest } from '../services/user.service';
 import type { User } from '../types/auth.types';
 
@@ -38,7 +38,10 @@ export function DashboardPage() {
           Bienvenido, <strong>{user.name}</strong> (@{user.username}) — Rol: <strong>{user.role}</strong>
         </p>
       )}
-      <button onClick={handleLogout}>Cerrar sesión</button>
+      <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+        <Link to="/profile">Editar mi perfil</Link>
+        <button onClick={handleLogout}>Cerrar sesión</button>
+      </div>
     </div>
   );
 }

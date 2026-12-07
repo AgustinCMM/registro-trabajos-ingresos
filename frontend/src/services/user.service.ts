@@ -1,4 +1,10 @@
-import type { RegisterPayload, LoginPayload, AuthResponse, User } from '../types/auth.types';
+import type {
+  RegisterPayload,
+  LoginPayload,
+  AuthResponse,
+  User,
+  UpdateProfilePayload,
+} from '../types/auth.types';
 
 const API_URL = 'http://localhost:3000/users';
 
@@ -59,4 +65,24 @@ export async function getCurrentUserRequest(): Promise<User> {
 // Cierra sesión limpiando el almacenamiento local
 export function logoutRequest(): void {
   localStorage.removeItem('token');
+}
+
+// Envía los cambios del perfil al backend protegido con token
+export async function updateProfileRequest(data: UpdateProfilePayload): Promise<User> {
+  const token = localStorage.getItem('token');
+  const response = await fetch(`${API_URL}/me`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || 'Error al actualizar el perfil');
+  }
+
+  return result.user;
 }

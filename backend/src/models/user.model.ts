@@ -50,3 +50,17 @@ export async function updateLastLoginModel(id: string) {
     lastLogin: new Date(),
   });
 }
+
+// Actualiza los datos permitidos del perfil de un usuario por su ID
+export async function updateUserProfileModel(
+  id: string,
+  data: {
+    name?: string;
+    username?: string;
+    email?: string;
+    password?: string;
+  }
+) {
+  const updated = await db.orm.public.User.where({ id }).update(data);
+  return updated;
+}

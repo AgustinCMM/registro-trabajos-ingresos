@@ -28,3 +28,11 @@ export interface AuthResponse {
   user?: User;
   message?: string;
 }
+
+// Datos opcionales enviados en PUT /users/me
+export interface UpdateProfilePayload {
+  name?: string;
+  username?: string;
+  email?: string;
+  password?: string;
+}

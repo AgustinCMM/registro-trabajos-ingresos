@@ -3,6 +3,7 @@ import {
   registerUserController,
   loginUserController,
   getCurrentUserController,
+  updateUserProfileController,
   getAllUsersController,
 } from "../controllers/user.controller";
 import { validateUserToken } from "../middlewares/token.middleware";
@@ -16,6 +17,7 @@ router.post("/login", loginUserController);
 
 // Rutas protegidas por token y/o rol
 router.get("/me", validateUserToken, getCurrentUserController);
+router.put("/me", validateUserToken, updateUserProfileController);
 router.get("/all", validateUserToken, checkRole(["ADMIN"]), getAllUsersController);
 
 export default router;

@@ -137,3 +137,69 @@ export async function getAllUsersService() {
     return { status: 500, message: "Error al obtener los usuarios" };
   }
 }
+
+// Actualiza los datos del perfil del usuario autenticado
+export async function updateUserProfileService(req: AuthRequest) {
+  try {
+    if (!req.user?.id) {
+      return { status: 401, message: "No autorizado" };
+    }
+
+    const { name, username, email, password } = req.body;
+
+    // Construir solo con los campos permitidos que vengan informados
+    const dataToUpdate: {
+      name?: string;
+      username?: string;
+      email?: string;
+      password?: string;
+    } = {};
+
+    if (name && name.trim() !== "") dataToUpdate.name = name.trim();
+    if (username && username.trim() !== "") dataToUpdate.username = username.trim();
+    if (email && email.trim() !== "") dataToUpdate.email = email.trim();
+
+    if (password && password.trim() !== "") {
+      if (password.length < 6) {
+        return { status: 400, message: "La contraseña debe tener al menos 6 caracteres" };
+      }
+      dataToUpdate.password = await bcrypt.hash(password, 10);
+    }
+
+    // Evitar llamada innecesaria a BD si el body viene vacío
+    if (Object.keys(dataToUpdate).length === 0) {
+      return { status: 400, message: "No se enviaron datos válidos para actualizar" };
+    }
+
+    await userModel.updateUserProfileModel(req.user.id, dataToUpdate);
+
+    // Recupera el registro actualizado para devolverlo limpio (sin password)
+    const updatedUser = await userModel.getUserByIdModel(req.user.id);
+
+    if (!updatedUser) {
+      return { status: 404, message: "Usuario no encontrado" };
+    }
+
+    return {
+      status: 200,
+      message: "Perfil actualizado correctamente",
+      user: {
+        id: updatedUser.id,
+        name: updatedUser.name,
+        username: updatedUser.username,
+        email: updatedUser.email,
+        role: updatedUser.role,
+      },
+    };
+  } catch (e: any) {
+    // Error de unicidad en PostgreSQL (email o username ya en uso por otra cuenta)
+    if (e.sqlState === "23505" || e.code === "23505") {
+      return {
+        status: 409,
+        message: "El correo o el nombre de usuario ya está en uso por otro usuario",
+      };
+    }
+
+    return { status: 500, message: "Error interno al actualizar el perfil" };
+  }
+}
