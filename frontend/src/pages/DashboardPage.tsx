@@ -1,18 +1,34 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { logoutRequest } from '../services/user.service';
+import { getCurrentUserRequest, logoutRequest } from '../services/user.service';
 import type { User } from '../types/auth.types';
 
 export function DashboardPage() {
   const navigate = useNavigate();
 
-  // Recupera los datos básicos del usuario guardados en localStorage
-  const userRaw = localStorage.getItem('user');
-  const user: User | null = userRaw ? JSON.parse(userRaw) : null;
+  // Estado para los datos reales del usuario obtenidos desde el backend
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getCurrentUserRequest()
+      .then((userData) => setUser(userData))
+      .catch(() => {
+        // Si el token no es válido o expiró, cierra sesión y redirige al login
+        logoutRequest();
+        navigate('/login');
+      })
+      .finally(() => setLoading(false));
+  }, [navigate]);
 
   const handleLogout = () => {
     logoutRequest();
     navigate('/login');
   };
+
+  if (loading) {
+    return <p style={{ textAlign: 'center', marginTop: '3rem' }}>Cargando perfil...</p>;
+  }
 
   return (
     <div style={{ maxWidth: '600px', margin: '3rem auto', fontFamily: 'sans-serif' }}>

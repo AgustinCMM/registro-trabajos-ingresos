@@ -28,6 +28,22 @@ export async function getUserByEmailModel(email: string) {
   return result;
 }
 
+// Busca un usuario por su ID
+export async function getUserByIdModel(id: string) {
+  const result = await db.orm.public.User.where({
+    id,
+  }).first();
+
+  return result;
+}
+
+// Obtiene todos los usuarios registrados
+export async function getAllUsersModel() {
+  const result = await db.orm.public.User.all();
+
+  return result;
+}
+
 // Actualiza la fecha del último inicio de sesión del usuario
 export async function updateLastLoginModel(id: string) {
   await db.orm.public.User.where({ id }).update({

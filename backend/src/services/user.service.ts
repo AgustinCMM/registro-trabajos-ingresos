@@ -2,6 +2,7 @@ import type { Request } from "express";
 import bcrypt from "bcryptjs";
 import * as userModel from "../models/user.model";
 import { createToken } from "./token.service";
+import type { AuthRequest } from "../middlewares/token.middleware";
 
 // Lógica para registrar un usuario
 export async function registerUserService(req: Request) {
@@ -35,7 +36,6 @@ export async function registerUserService(req: Request) {
         name: newUser.name,
         username: newUser.username,
         email: newUser.email,
-        role: newUser.role,
       },
     };
   } catch (e: any) {
@@ -80,7 +80,7 @@ export async function loginUserService(req: Request) {
     // 4. Registrar fecha de último acceso
     await userModel.updateLastLoginModel(userData.id);
 
-    // 5. Firmar JWT con id y role
+    // 5. Firmar JWT con id y role (única fuente de verdad para permisos)
     const token = createToken({
       id: userData.id,
       role: userData.role,
@@ -89,15 +89,51 @@ export async function loginUserService(req: Request) {
     return {
       status: 200,
       token,
-      user: {
-        id: userData.id,
-        name: userData.name,
-        username: userData.username,
-        email: userData.email,
-        role: userData.role,
-      },
     };
   } catch (e) {
     return { status: 500, message: "Error interno del servidor al iniciar sesión" };
+  }
+}
+
+// Obtiene el perfil actualizado del usuario autenticado desde el backend
+export async function getCurrentUserService(req: AuthRequest) {
+  try {
+    if (!req.user?.id) {
+      return { status: 401, message: "No autorizado" };
+    }
+
+    const user = await userModel.getUserByIdModel(req.user.id);
+
+    if (!user || !user.isActive) {
+      return { status: 404, message: "Usuario no encontrado o inactivo" };
+    }
+
+    return {
+      status: 200,
+      user: {
+        id: user.id,
+        name: user.name,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+      },
+    };
+  } catch (e) {
+    return { status: 500, message: "Error al obtener el perfil de usuario" };
+  }
+}
+
+// Obtiene todos los usuarios (solo accesible para rol ADMIN)
+export async function getAllUsersService() {
+  try {
+    const users = await userModel.getAllUsersModel();
+    const safeUsers = users.map(({ password, ...rest }) => rest);
+
+    return {
+      status: 200,
+      users: safeUsers,
+    };
+  } catch (e) {
+    return { status: 500, message: "Error al obtener los usuarios" };
   }
 }

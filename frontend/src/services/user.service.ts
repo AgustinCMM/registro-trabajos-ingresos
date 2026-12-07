@@ -1,4 +1,4 @@
-import type { RegisterPayload, LoginPayload, AuthResponse } from '../types/auth.types';
+import type { RegisterPayload, LoginPayload, AuthResponse, User } from '../types/auth.types';
 
 const API_URL = 'http://localhost:3000/users';
 
@@ -17,7 +17,7 @@ export async function registerRequest(data: RegisterPayload): Promise<AuthRespon
   return result;
 }
 
-// Envía credenciales al backend, guarda token y usuario en localStorage si tiene éxito
+// Envía credenciales al backend y guarda únicamente el token en localStorage
 export async function loginRequest(data: LoginPayload): Promise<AuthResponse> {
   const response = await fetch(`${API_URL}/login`, {
     method: 'POST',
@@ -30,17 +30,33 @@ export async function loginRequest(data: LoginPayload): Promise<AuthResponse> {
     throw new Error(result.message || 'Credenciales inválidas');
   }
 
-  // Mantiene sesión en el navegador
-  if (result.token && result.user) {
+  // Mantiene sesión en el navegador solo con el token firmado (sin exponer rol en localStorage)
+  if (result.token) {
     localStorage.setItem('token', result.token);
-    localStorage.setItem('user', JSON.stringify(result.user));
   }
 
   return result;
 }
 
+// Consulta al backend los datos reales del usuario autenticado
+export async function getCurrentUserRequest(): Promise<User> {
+  const token = localStorage.getItem('token');
+  const response = await fetch(`${API_URL}/me`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || 'Sesión inválida');
+  }
+
+  return result.user;
+}
+
 // Cierra sesión limpiando el almacenamiento local
 export function logoutRequest(): void {
   localStorage.removeItem('token');
-  localStorage.removeItem('user');
 }
