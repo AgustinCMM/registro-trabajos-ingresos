@@ -1,8 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { ProfilePage } from './pages/ProfilePage';
+import { LoginPage } from './components/LoginPage';
+import { RegisterPage } from './components/RegisterPage';
+import { DashboardPage } from './components/DashboardPage';
+import { ProfilePage } from './components/ProfilePage';
 
 // Componente envoltorio que protege rutas privadas verificando si existe token
 function PrivateRoute({ children }: { children: React.ReactNode }) {
