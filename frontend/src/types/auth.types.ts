@@ -5,6 +5,8 @@ export interface User {
   username: string;
   email: string;
   role: 'USER' | 'ADMIN';
+  isActive?: boolean;
+  lastLogin?: string | null;
 }
 
 // Datos enviados en POST /users/register
@@ -36,3 +38,13 @@ export interface UpdateProfilePayload {
   email?: string;
   password?: string;
 }
+
+// Respuesta del backend al listar usuarios en administración
+export interface UsersListResponse {
+  status: number;
+  users: User[];
+}
+
+// Criterios de ordenación de la tabla de usuarios en administración
+export type UserSortField = 'email' | 'username' | 'role' | 'status' | 'lastLogin';
+export type SortDirection = 'asc' | 'desc';

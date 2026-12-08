@@ -40,6 +40,7 @@ export function DashboardPage() {
       )}
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
         <Link to="/profile">Editar mi perfil</Link>
+        {user?.role === 'ADMIN' && <Link to="/admin">Administración</Link>}
         <button onClick={handleLogout}>Cerrar sesión</button>
       </div>
     </div>

@@ -64,3 +64,15 @@ export async function updateUserProfileModel(
   const updated = await db.orm.public.User.where({ id }).update(data);
   return updated;
 }
+
+// Actualiza el rol de un usuario por su ID
+export async function updateUserRoleModel(id: string, role: "USER" | "ADMIN") {
+  const updated = await db.orm.public.User.where({ id }).update({ role });
+  return updated;
+}
+
+// Actualiza el estado activo/inactivo de un usuario por su ID
+export async function updateUserStatusModel(id: string, isActive: boolean) {
+  const updated = await db.orm.public.User.where({ id }).update({ isActive });
+  return updated;
+}

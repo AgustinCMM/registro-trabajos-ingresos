@@ -31,3 +31,15 @@ export async function updateUserProfileController(req: AuthRequest, res: Respons
   const response = await userService.updateUserProfileService(req);
   res.status(response.status).json(response);
 }
+
+// Controlador para PATCH /:id/role
+export async function updateUserRoleController(req: AuthRequest, res: Response) {
+  const response = await userService.updateUserRoleService(req);
+  res.status(response.status).json(response);
+}
+
+// Controlador para PATCH /:id/status
+export async function updateUserStatusController(req: AuthRequest, res: Response) {
+  const response = await userService.updateUserStatusService(req);
+  res.status(response.status).json(response);
+}

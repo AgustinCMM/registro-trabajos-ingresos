@@ -86,3 +86,67 @@ export async function updateProfileRequest(data: UpdateProfilePayload): Promise<
 
   return result.user;
 }
+
+// Obtiene todos los usuarios (requiere rol ADMIN en el backend)
+export async function getAllUsersRequest(): Promise<User[]> {
+  const token = localStorage.getItem('token');
+  const response = await fetch(`${API_URL}/all`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || 'Error al obtener usuarios');
+  }
+
+  return result.users;
+}
+
+// Actualiza el rol de un usuario en el backend (requiere rol ADMIN)
+export async function updateUserRoleRequest(
+  userId: string,
+  role: 'USER' | 'ADMIN'
+): Promise<User> {
+  const token = localStorage.getItem('token');
+  const response = await fetch(`${API_URL}/${userId}/role`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ role }),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || 'Error al cambiar el rol');
+  }
+
+  return result.user;
+}
+
+// Activa o desactiva un usuario en el backend (requiere rol ADMIN)
+export async function updateUserStatusRequest(
+  userId: string,
+  isActive: boolean
+): Promise<User> {
+  const token = localStorage.getItem('token');
+  const response = await fetch(`${API_URL}/${userId}/status`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ isActive }),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || 'Error al actualizar el estado');
+  }
+
+  return result.user;
+}

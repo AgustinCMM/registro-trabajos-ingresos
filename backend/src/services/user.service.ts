@@ -203,3 +203,101 @@ export async function updateUserProfileService(req: AuthRequest) {
     return { status: 500, message: "Error interno al actualizar el perfil" };
   }
 }
+
+// Actualiza el rol de un usuario desde la vista de administración
+export async function updateUserRoleService(req: AuthRequest) {
+  try {
+    const rawId = req.params.id;
+    const { role } = req.body;
+
+    // Normaliza y valida el ID para evitar el tipo string | string[] (ts 2345)
+    if (typeof rawId !== "string" || rawId.trim() === "") {
+      return { status: 400, message: "ID de usuario obligatorio" };
+    }
+    const id = rawId.trim();
+
+    // Valida que el rol recibido sea uno de los permitidos
+    if (role !== "USER" && role !== "ADMIN") {
+      return { status: 400, message: "Rol inválido. Debe ser USER o ADMIN" };
+    }
+
+    const targetUser = await userModel.getUserByIdModel(id);
+    if (!targetUser) {
+      return { status: 404, message: "Usuario no encontrado" };
+    }
+
+    await userModel.updateUserRoleModel(id, role);
+    const updatedUser = await userModel.getUserByIdModel(id);
+
+    if (!updatedUser) {
+      return { status: 404, message: "Usuario no encontrado tras actualizar" };
+    }
+
+    return {
+      status: 200,
+      message: "Rol actualizado correctamente",
+      user: {
+        id: updatedUser.id,
+        name: updatedUser.name,
+        username: updatedUser.username,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        isActive: updatedUser.isActive,
+        lastLogin: updatedUser.lastLogin,
+      },
+    };
+  } catch (e) {
+    return { status: 500, message: "Error interno al actualizar el rol del usuario" };
+  }
+}
+
+// Activa o desactiva la cuenta de un usuario desde la vista de administración
+export async function updateUserStatusService(req: AuthRequest) {
+  try {
+    const rawId = req.params.id;
+    const { isActive } = req.body;
+
+    // Normaliza y valida el ID para evitar el tipo string | string[] (ts 2345)
+    if (typeof rawId !== "string" || rawId.trim() === "") {
+      return { status: 400, message: "ID de usuario obligatorio" };
+    }
+    const id = rawId.trim();
+
+    if (typeof isActive !== "boolean") {
+      return { status: 400, message: "El estado isActive debe ser booleano" };
+    }
+
+    // Evita que el administrador desactive su propia sesión activa
+    if (req.user?.id === id && !isActive) {
+      return { status: 400, message: "No puedes desactivar tu propia cuenta" };
+    }
+
+    const targetUser = await userModel.getUserByIdModel(id);
+    if (!targetUser) {
+      return { status: 404, message: "Usuario no encontrado" };
+    }
+
+    await userModel.updateUserStatusModel(id, isActive);
+    const updatedUser = await userModel.getUserByIdModel(id);
+
+    if (!updatedUser) {
+      return { status: 404, message: "Usuario no encontrado tras actualizar" };
+    }
+
+    return {
+      status: 200,
+      message: isActive ? "Usuario activado correctamente" : "Usuario desactivado correctamente",
+      user: {
+        id: updatedUser.id,
+        name: updatedUser.name,
+        username: updatedUser.username,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        isActive: updatedUser.isActive,
+        lastLogin: updatedUser.lastLogin,
+      },
+    };
+  } catch (e) {
+    return { status: 500, message: "Error interno al actualizar el estado del usuario" };
+  }
+}

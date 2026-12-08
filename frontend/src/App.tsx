@@ -3,6 +3,7 @@ import { LoginPage } from './components/LoginPage';
 import { RegisterPage } from './components/RegisterPage';
 import { DashboardPage } from './components/DashboardPage';
 import { ProfilePage } from './components/ProfilePage';
+import { AdminPage } from './components/AdminPage';
 
 // Componente envoltorio que protege rutas privadas verificando si existe token
 function PrivateRoute({ children }: { children: React.ReactNode }) {
@@ -29,6 +30,14 @@ export function App() {
           element={
             <PrivateRoute>
               <ProfilePage />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <PrivateRoute>
+              <AdminPage />
             </PrivateRoute>
           }
         />

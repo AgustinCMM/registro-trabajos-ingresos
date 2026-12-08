@@ -5,6 +5,8 @@ import {
   getCurrentUserController,
   updateUserProfileController,
   getAllUsersController,
+  updateUserRoleController,
+  updateUserStatusController,
 } from "../controllers/user.controller";
 import { validateUserToken } from "../middlewares/token.middleware";
 import { checkRole } from "../middlewares/role.middleware";
@@ -15,9 +17,13 @@ const router = express.Router();
 router.post("/register", registerUserController);
 router.post("/login", loginUserController);
 
-// Rutas protegidas por token y/o rol
+// Rutas protegidas de usuario autenticado
 router.get("/me", validateUserToken, getCurrentUserController);
 router.put("/me", validateUserToken, updateUserProfileController);
+
+// Rutas protegidas exclusivas para rol ADMIN
 router.get("/all", validateUserToken, checkRole(["ADMIN"]), getAllUsersController);
+router.patch("/:id/role", validateUserToken, checkRole(["ADMIN"]), updateUserRoleController);
+router.patch("/:id/status", validateUserToken, checkRole(["ADMIN"]), updateUserStatusController);
 
 export default router;
