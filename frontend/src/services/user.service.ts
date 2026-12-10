@@ -6,7 +6,7 @@ import type {
   UpdateProfilePayload,
 } from '../types/auth.types';
 
-const API_URL = 'http://localhost:3000/users';
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 // Envía los datos de registro al backend
 export async function registerRequest(data: RegisterPayload): Promise<AuthResponse> {
