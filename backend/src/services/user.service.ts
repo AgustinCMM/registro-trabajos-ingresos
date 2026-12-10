@@ -4,11 +4,56 @@ import * as userModel from "../models/user.model";
 import { createToken } from "./token.service";
 import type { AuthRequest } from "../middlewares/token.middleware";
 
+// Limpia y valida que el ID de ruta sea un string no vacío
+function parseUserId(rawId: unknown): string | null {
+  if (typeof rawId !== "string") return null;
+  const trimmed = rawId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+// Detecta violaciones de restricción UNIQUE en PostgreSQL (código 23505)
+function isUniqueConstraintError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: string; sqlState?: string };
+  return record.code === "23505" || record.sqlState === "23505";
+}
+
+// Normaliza el objeto de usuario devuelto en endpoints de administración
+function formatAdminUser(user: {
+  id: string;
+  name: string;
+  username: string;
+  email: string;
+  role: string;
+  isActive?: boolean;
+  lastLogin?: Date | string | null;
+}) {
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    email: user.email,
+    role: user.role,
+    isActive: user.isActive ?? true,
+    lastLogin: user.lastLogin ?? null,
+  };
+}
+
+// Comprueba si existe al menos otro administrador activo distinto al usuario indicado
+async function hasOtherActiveAdmin(excludedUserId: string): Promise<boolean> {
+  const users = await userModel.getAllUsersModel();
+  return users.some(
+    (u) =>
+      u.id !== excludedUserId &&
+      u.role === "ADMIN" &&
+      (u.isActive ?? true)
+  );
+}
+
 // Lógica para registrar un usuario
 export async function registerUserService(req: Request) {
   const { name, username, email, password } = req.body;
 
-  // Validar que no falten campos obligatorios
   if (!name || !username || !email || !password) {
     return {
       status: 400,
@@ -17,10 +62,7 @@ export async function registerUserService(req: Request) {
   }
 
   try {
-    // Encriptar la contraseña antes de enviarla al modelo
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
-
+    const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = await userModel.registerUserModel(
       name,
       username,
@@ -38,9 +80,8 @@ export async function registerUserService(req: Request) {
         email: newUser.email,
       },
     };
-  } catch (e: any) {
-    // Código PostgreSQL 23505 = violación de restricción UNIQUE (email o username duplicado)
-    if (e.sqlState === "23505" || e.code === "23505") {
+  } catch (e: unknown) {
+    if (isUniqueConstraintError(e)) {
       return {
         status: 409,
         message: "El correo o el nombre de usuario ya están registrados",
@@ -63,24 +104,19 @@ export async function loginUserService(req: Request) {
   }
 
   try {
-    // 1. Consultar usuario en la capa de Modelo
     const userData = await userModel.getUserByEmailModel(email);
 
-    // 2. Verificar que exista y esté activo
     if (!userData || !userData.isActive) {
       return { status: 401, message: "Credenciales inválidas" };
     }
 
-    // 3. Comparar contraseña enviada con el hash almacenado
     const isPasswordValid = await bcrypt.compare(password, userData.password);
     if (!isPasswordValid) {
       return { status: 401, message: "Credenciales inválidas" };
     }
 
-    // 4. Registrar fecha de último acceso
     await userModel.updateLastLoginModel(userData.id);
 
-    // 5. Firmar JWT con id y role (única fuente de verdad para permisos)
     const token = createToken({
       id: userData.id,
       role: userData.role,
@@ -90,7 +126,7 @@ export async function loginUserService(req: Request) {
       status: 200,
       token,
     };
-  } catch (e) {
+  } catch {
     return { status: 500, message: "Error interno del servidor al iniciar sesión" };
   }
 }
@@ -118,7 +154,7 @@ export async function getCurrentUserService(req: AuthRequest) {
         role: user.role,
       },
     };
-  } catch (e) {
+  } catch {
     return { status: 500, message: "Error al obtener el perfil de usuario" };
   }
 }
@@ -133,7 +169,7 @@ export async function getAllUsersService() {
       status: 200,
       users: safeUsers,
     };
-  } catch (e) {
+  } catch {
     return { status: 500, message: "Error al obtener los usuarios" };
   }
 }
@@ -147,7 +183,6 @@ export async function updateUserProfileService(req: AuthRequest) {
 
     const { name, username, email, password } = req.body;
 
-    // Construir solo con los campos permitidos que vengan informados
     const dataToUpdate: {
       name?: string;
       username?: string;
@@ -166,14 +201,12 @@ export async function updateUserProfileService(req: AuthRequest) {
       dataToUpdate.password = await bcrypt.hash(password, 10);
     }
 
-    // Evitar llamada innecesaria a BD si el body viene vacío
     if (Object.keys(dataToUpdate).length === 0) {
       return { status: 400, message: "No se enviaron datos válidos para actualizar" };
     }
 
     await userModel.updateUserProfileModel(req.user.id, dataToUpdate);
 
-    // Recupera el registro actualizado para devolverlo limpio (sin password)
     const updatedUser = await userModel.getUserByIdModel(req.user.id);
 
     if (!updatedUser) {
@@ -191,9 +224,8 @@ export async function updateUserProfileService(req: AuthRequest) {
         role: updatedUser.role,
       },
     };
-  } catch (e: any) {
-    // Error de unicidad en PostgreSQL (email o username ya en uso por otra cuenta)
-    if (e.sqlState === "23505" || e.code === "23505") {
+  } catch (e: unknown) {
+    if (isUniqueConstraintError(e)) {
       return {
         status: 409,
         message: "El correo o el nombre de usuario ya está en uso por otro usuario",
@@ -207,23 +239,36 @@ export async function updateUserProfileService(req: AuthRequest) {
 // Actualiza el rol de un usuario desde la vista de administración
 export async function updateUserRoleService(req: AuthRequest) {
   try {
-    const rawId = req.params.id;
+    const id = parseUserId(req.params.id);
     const { role } = req.body;
 
-    // Normaliza y valida el ID para evitar el tipo string | string[] (ts 2345)
-    if (typeof rawId !== "string" || rawId.trim() === "") {
+    if (!id) {
       return { status: 400, message: "ID de usuario obligatorio" };
     }
-    const id = rawId.trim();
 
-    // Valida que el rol recibido sea uno de los permitidos
     if (role !== "USER" && role !== "ADMIN") {
       return { status: 400, message: "Rol inválido. Debe ser USER o ADMIN" };
+    }
+
+    // Impide que un usuario autenticado se quite su propio rol ADMIN
+    if (req.user?.id === id && role !== "ADMIN") {
+      return { status: 400, message: "No puedes quitar tu propio rol de administrador" };
     }
 
     const targetUser = await userModel.getUserByIdModel(id);
     if (!targetUser) {
       return { status: 404, message: "Usuario no encontrado" };
+    }
+
+    // Evita degradar al último administrador activo del sistema
+    if (targetUser.role === "ADMIN" && role !== "ADMIN") {
+      const hasOtherAdmin = await hasOtherActiveAdmin(id);
+      if (!hasOtherAdmin) {
+        return {
+          status: 400,
+          message: "Debe existir al menos un administrador activo en el sistema",
+        };
+      }
     }
 
     await userModel.updateUserRoleModel(id, role);
@@ -236,17 +281,9 @@ export async function updateUserRoleService(req: AuthRequest) {
     return {
       status: 200,
       message: "Rol actualizado correctamente",
-      user: {
-        id: updatedUser.id,
-        name: updatedUser.name,
-        username: updatedUser.username,
-        email: updatedUser.email,
-        role: updatedUser.role,
-        isActive: updatedUser.isActive,
-        lastLogin: updatedUser.lastLogin,
-      },
+      user: formatAdminUser(updatedUser),
     };
-  } catch (e) {
+  } catch {
     return { status: 500, message: "Error interno al actualizar el rol del usuario" };
   }
 }
@@ -254,20 +291,18 @@ export async function updateUserRoleService(req: AuthRequest) {
 // Activa o desactiva la cuenta de un usuario desde la vista de administración
 export async function updateUserStatusService(req: AuthRequest) {
   try {
-    const rawId = req.params.id;
+    const id = parseUserId(req.params.id);
     const { isActive } = req.body;
 
-    // Normaliza y valida el ID para evitar el tipo string | string[] (ts 2345)
-    if (typeof rawId !== "string" || rawId.trim() === "") {
+    if (!id) {
       return { status: 400, message: "ID de usuario obligatorio" };
     }
-    const id = rawId.trim();
 
     if (typeof isActive !== "boolean") {
       return { status: 400, message: "El estado isActive debe ser booleano" };
     }
 
-    // Evita que el administrador desactive su propia sesión activa
+    // Evita que el administrador desactive su propia cuenta
     if (req.user?.id === id && !isActive) {
       return { status: 400, message: "No puedes desactivar tu propia cuenta" };
     }
@@ -275,6 +310,17 @@ export async function updateUserStatusService(req: AuthRequest) {
     const targetUser = await userModel.getUserByIdModel(id);
     if (!targetUser) {
       return { status: 404, message: "Usuario no encontrado" };
+    }
+
+    // Evita desactivar al único administrador activo del sistema
+    if (targetUser.role === "ADMIN" && !isActive) {
+      const hasOtherAdmin = await hasOtherActiveAdmin(id);
+      if (!hasOtherAdmin) {
+        return {
+          status: 400,
+          message: "No puedes desactivar al único administrador activo",
+        };
+      }
     }
 
     await userModel.updateUserStatusModel(id, isActive);
@@ -287,17 +333,9 @@ export async function updateUserStatusService(req: AuthRequest) {
     return {
       status: 200,
       message: isActive ? "Usuario activado correctamente" : "Usuario desactivado correctamente",
-      user: {
-        id: updatedUser.id,
-        name: updatedUser.name,
-        username: updatedUser.username,
-        email: updatedUser.email,
-        role: updatedUser.role,
-        isActive: updatedUser.isActive,
-        lastLogin: updatedUser.lastLogin,
-      },
+      user: formatAdminUser(updatedUser),
     };
-  } catch (e) {
+  } catch {
     return { status: 500, message: "Error interno al actualizar el estado del usuario" };
   }
 }
