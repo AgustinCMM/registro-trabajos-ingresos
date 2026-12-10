@@ -6,10 +6,13 @@ import userRouter from "./src/routers/user.route";
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Normaliza la URL del frontend eliminando espacios y barras finales
+const frontendUrl = process.env.FRONTEND_URL?.trim().replace(/\/$/, "");
+
 // Orígenes permitidos: local en desarrollo y URL de producción definida en Render
 const allowedOrigins = [
   "http://localhost:5173",
-  process.env.FRONTEND_URL,
+  frontendUrl,
 ].filter(Boolean);
 
 // Middlewares globales
@@ -20,7 +23,8 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error("Origen no permitido por CORS"));
+        console.warn("CORS bloqueado -> origin:", origin, "permitidos:", allowedOrigins);
+        callback(null, false);
       }
     },
   })
