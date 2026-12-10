@@ -6,11 +6,13 @@ import type {
   UpdateProfilePayload,
 } from '../types/auth.types';
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000')
+  .trim()
+  .replace(/\/$/, '');
 
 // Envía los datos de registro al backend
 export async function registerRequest(data: RegisterPayload): Promise<AuthResponse> {
-  const response = await fetch(`${API_URL}/register`, {
+  const response = await fetch(`${API_URL}/users/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -25,7 +27,7 @@ export async function registerRequest(data: RegisterPayload): Promise<AuthRespon
 
 // Envía credenciales al backend y guarda únicamente el token en localStorage
 export async function loginRequest(data: LoginPayload): Promise<AuthResponse> {
-  const response = await fetch(`${API_URL}/login`, {
+  const response = await fetch(`${API_URL}/users/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -47,7 +49,7 @@ export async function loginRequest(data: LoginPayload): Promise<AuthResponse> {
 // Consulta al backend los datos reales del usuario autenticado
 export async function getCurrentUserRequest(): Promise<User> {
   const token = localStorage.getItem('token');
-  const response = await fetch(`${API_URL}/me`, {
+  const response = await fetch(`${API_URL}/users/me`, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -70,7 +72,7 @@ export function logoutRequest(): void {
 // Envía los cambios del perfil al backend protegido con token
 export async function updateProfileRequest(data: UpdateProfilePayload): Promise<User> {
   const token = localStorage.getItem('token');
-  const response = await fetch(`${API_URL}/me`, {
+  const response = await fetch(`${API_URL}/users/me`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -90,7 +92,7 @@ export async function updateProfileRequest(data: UpdateProfilePayload): Promise<
 // Obtiene todos los usuarios (requiere rol ADMIN en el backend)
 export async function getAllUsersRequest(): Promise<User[]> {
   const token = localStorage.getItem('token');
-  const response = await fetch(`${API_URL}/all`, {
+  const response = await fetch(`${API_URL}/users/all`, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -111,7 +113,7 @@ export async function updateUserRoleRequest(
   role: 'USER' | 'ADMIN'
 ): Promise<User> {
   const token = localStorage.getItem('token');
-  const response = await fetch(`${API_URL}/${userId}/role`, {
+  const response = await fetch(`${API_URL}/users/${userId}/role`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -134,7 +136,7 @@ export async function updateUserStatusRequest(
   isActive: boolean
 ): Promise<User> {
   const token = localStorage.getItem('token');
-  const response = await fetch(`${API_URL}/${userId}/status`, {
+  const response = await fetch(`${API_URL}/users/${userId}/status`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
