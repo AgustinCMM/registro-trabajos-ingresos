@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   getCurrentUserRequest,
   getAllUsersRequest,
@@ -60,8 +60,8 @@ export function AdminPage() {
     try {
       const updated = await updateUserRoleRequest(target.id, nextRole);
       setUsers((prev) => prev.map((u) => (u.id === target.id ? { ...u, ...updated } : u)));
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar el rol.');
     } finally {
       setActionId(null);
     }
@@ -76,8 +76,8 @@ export function AdminPage() {
     try {
       const updated = await updateUserStatusRequest(target.id, nextStatus);
       setUsers((prev) => prev.map((u) => (u.id === target.id ? { ...u, ...updated } : u)));
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar el estado de la cuenta.');
     } finally {
       setActionId(null);
     }
@@ -130,94 +130,110 @@ export function AdminPage() {
   }, [users, sortField, sortDirection]);
 
   if (loading) {
-    return <p style={{ textAlign: 'center', marginTop: '3rem' }}>Cargando administración...</p>;
+    return <div className="surface-card loading-state" role="status">Cargando administración…</div>;
   }
 
   return (
-    <div style={{ maxWidth: '900px', margin: '3rem auto', fontFamily: 'sans-serif' }}>
-      <h2>Administración de usuarios</h2>
-      <p style={{ color: '#555' }}>
-        El administrador gestiona cuentas y permisos. No accede a trabajos ni ingresos de otros usuarios.
-      </p>
+    <div>
+      <header className="page-heading">
+        <p className="page-eyebrow">Gestión de cuenta</p>
+        <h2 className="page-title">Administración de usuarios</h2>
+        <p className="page-description">
+          Gestioná cuentas y permisos. Esta sección no muestra trabajos ni ingresos de otros usuarios.
+        </p>
+      </header>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      <section className="surface-card section-card">
+        <div className="section-heading">
+          <div>
+            <h3 className="section-title">Usuarios registrados</h3>
+            <p className="section-caption">{users.length} {users.length === 1 ? 'cuenta' : 'cuentas'}</p>
+          </div>
+        </div>
 
-      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '1rem' }}>
-        <thead>
-          <tr style={{ textAlign: 'left', borderBottom: '1px solid #ccc' }}>
-            <th style={{ padding: '0.5rem' }}>
-              <button type="button" onClick={() => handleSort('email')}>
+        {error && <p className="feedback feedback-error" role="alert">{error}</p>}
+
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">
+                  <button className="sort-button" type="button" onClick={() => handleSort('email')}>
                 Email{getSortIndicator('email')}
-              </button>
-            </th>
-            <th style={{ padding: '0.5rem' }}>
-              <button type="button" onClick={() => handleSort('username')}>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button className="sort-button" type="button" onClick={() => handleSort('username')}>
                 Usuario{getSortIndicator('username')}
-              </button>
-            </th>
-            <th style={{ padding: '0.5rem' }}>
-              <button type="button" onClick={() => handleSort('role')}>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button className="sort-button" type="button" onClick={() => handleSort('role')}>
                 Rol{getSortIndicator('role')}
-              </button>
-            </th>
-            <th style={{ padding: '0.5rem' }}>
-              <button type="button" onClick={() => handleSort('status')}>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button className="sort-button" type="button" onClick={() => handleSort('status')}>
                 Estado{getSortIndicator('status')}
-              </button>
-            </th>
-            <th style={{ padding: '0.5rem' }}>
-              <button type="button" onClick={() => handleSort('lastLogin')}>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button className="sort-button" type="button" onClick={() => handleSort('lastLogin')}>
                 Último acceso{getSortIndicator('lastLogin')}
-              </button>
-            </th>
-            <th style={{ padding: '0.5rem' }}>Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedUsers.map((u) => {
-            const active = u.isActive ?? true;
-            const isProtectedAdmin = u.isProtectedAdmin ?? false;
-            const isSelf = currentUser?.id === u.id;
-            const busy = actionId === u.id;
-
-            return (
-              <tr key={u.id} style={{ borderBottom: '1px solid #eee' }}>
-                <td style={{ padding: '0.5rem' }}>{u.email}</td>
-                <td style={{ padding: '0.5rem' }}>@{u.username}</td>
-                <td style={{ padding: '0.5rem' }}>
-                  {u.role}{isProtectedAdmin ? ' · Admin protegido' : ''}
-                </td>
-                <td style={{ padding: '0.5rem' }}>{active ? 'Activo' : 'Inactivo'}</td>
-                <td style={{ padding: '0.5rem' }}>
-                  {u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : '-'}
-                </td>
-                <td style={{ padding: '0.5rem', display: 'flex', gap: '0.5rem' }}>
-                  <button
-                    type="button"
-                    disabled={busy || isProtectedAdmin}
-                    onClick={() => handleToggleRole(u)}
-                    title={isProtectedAdmin ? 'Esta cuenta está protegida' : undefined}
-                  >
-                    {isProtectedAdmin ? 'Rol protegido' : 'Cambiar rol'}
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy || isProtectedAdmin || (isSelf && active)}
-                    onClick={() => handleToggleStatus(u)}
-                    title={isProtectedAdmin ? 'Esta cuenta no se puede desactivar' : undefined}
-                  >
-                    {active ? 'Desactivar' : 'Activar'}
-                  </button>
-                </td>
+                </th>
+                <th scope="col">Acciones</th>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            </thead>
+            <tbody>
+              {sortedUsers.length === 0 && (
+                <tr><td className="table-empty" colSpan={6}>Todavía no hay usuarios registrados.</td></tr>
+              )}
+              {sortedUsers.map((u) => {
+                const active = u.isActive ?? true;
+                const isProtectedAdmin = u.isProtectedAdmin ?? false;
+                const isSelf = currentUser?.id === u.id;
+                const busy = actionId === u.id;
 
-      <p style={{ marginTop: '1.5rem' }}>
-        <Link to="/dashboard">← Volver al Panel Principal</Link>
-      </p>
+                return (
+                  <tr key={u.id}>
+                    <td>
+                      <span className="user-primary">{u.email}</span>
+                      {isProtectedAdmin && <span className="status-badge status-protected">Admin protegido</span>}
+                    </td>
+                    <td>@{u.username}</td>
+                    <td>{u.role === 'ADMIN' ? 'Administrador' : 'Usuario'}</td>
+                    <td><span className={`status-badge ${active ? 'status-active' : 'status-inactive'}`}>{active ? 'Activo' : 'Inactivo'}</span></td>
+                    <td>{u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : '—'}</td>
+                    <td>
+                      <div className="table-actions">
+                        <button
+                          className="button button-secondary button-small"
+                          type="button"
+                          disabled={busy || isProtectedAdmin}
+                          onClick={() => handleToggleRole(u)}
+                          title={isProtectedAdmin ? 'Esta cuenta está protegida' : undefined}
+                        >
+                          {isProtectedAdmin ? 'Rol protegido' : 'Cambiar rol'}
+                        </button>
+                        <button
+                          className={`button button-small ${active ? 'button-danger' : 'button-secondary'}`}
+                          type="button"
+                          disabled={busy || isProtectedAdmin || (isSelf && active)}
+                          onClick={() => handleToggleStatus(u)}
+                          title={isProtectedAdmin ? 'Esta cuenta no se puede desactivar' : undefined}
+                        >
+                          {active ? 'Desactivar' : 'Activar'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

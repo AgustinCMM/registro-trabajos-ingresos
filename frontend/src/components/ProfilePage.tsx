@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   getCurrentUserRequest,
   updateProfileRequest,
@@ -9,19 +9,16 @@ import type { UpdateProfilePayload } from '../types/auth.types';
 
 export function ProfilePage() {
   const navigate = useNavigate();
-
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'USER' | 'ADMIN'>('USER');
-
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Carga los datos reales del perfil desde el backend al montar la vista
   useEffect(() => {
     getCurrentUserRequest()
       .then((user) => {
@@ -45,88 +42,73 @@ export function ProfilePage() {
 
     try {
       const payload: UpdateProfilePayload = { name, username, email };
-      if (password.trim() !== '') {
-        payload.password = password;
-      }
+      if (password.trim() !== '') payload.password = password;
 
       const updatedUser = await updateProfileRequest(payload);
       setName(updatedUser.name);
       setUsername(updatedUser.username);
       setEmail(updatedUser.email);
       setPassword('');
-      setSuccess('Perfil actualizado correctamente');
-    } catch (err: any) {
-      setError(err.message);
+      setSuccess('Perfil actualizado correctamente.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar el perfil.');
     } finally {
       setSaving(false);
     }
   };
 
   if (loading) {
-    return <p style={{ textAlign: 'center', marginTop: '3rem' }}>Cargando datos del perfil...</p>;
+    return <div className="surface-card loading-state" role="status">Cargando los datos del perfil…</div>;
   }
 
   return (
-    <div style={{ maxWidth: '450px', margin: '3rem auto', fontFamily: 'sans-serif' }}>
-      <h2>Mi Perfil</h2>
-      <p style={{ color: '#555' }}>Rol de cuenta: <strong>{role}</strong></p>
+    <div className="profile-layout">
+      <header className="page-heading">
+        <p className="page-eyebrow">Cuenta</p>
+        <h2 className="page-title">Mi perfil</h2>
+        <p className="page-description">Mantén actualizada la información de acceso a Rendimium.</p>
+      </header>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-      {success && <p style={{ color: 'green' }}>{success}</p>}
+      <section className="surface-card section-card">
+        <span className="profile-role">Rol de cuenta: {role === 'ADMIN' ? 'Administrador' : 'Usuario'}</span>
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <label>
-          Nombre completo
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            style={{ width: '100%', padding: '0.4rem', marginTop: '0.25rem' }}
-          />
-        </label>
+        {error && <p className="feedback feedback-error" role="alert">{error}</p>}
+        {success && <p className="feedback feedback-success" role="status">{success}</p>}
 
-        <label>
-          Nombre de usuario
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            style={{ width: '100%', padding: '0.4rem', marginTop: '0.25rem' }}
-          />
-        </label>
-
-        <label>
-          Correo electrónico
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            style={{ width: '100%', padding: '0.4rem', marginTop: '0.25rem' }}
-          />
-        </label>
-
-        <label>
-          Nueva contraseña (dejar vacío para mantener la actual)
-          <input
-            type="password"
-            placeholder="Mínimo 6 caracteres"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={{ width: '100%', padding: '0.4rem', marginTop: '0.25rem' }}
-          />
-        </label>
-
-        <button type="submit" disabled={saving}>
-          {saving ? 'Guardando...' : 'Guardar cambios'}
-        </button>
-      </form>
-
-      <p style={{ marginTop: '1.5rem' }}>
-        <Link to="/dashboard">← Volver al Panel Principal</Link>
-      </p>
+        <form className="form-stack" onSubmit={handleSubmit}>
+          <div className="form-grid">
+            <label className="form-field">
+              Nombre completo
+              <input className="form-input" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
+            </label>
+            <label className="form-field">
+              Nombre de usuario
+              <input className="form-input" type="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+            </label>
+          </div>
+          <label className="form-field">
+            Correo electrónico
+            <input className="form-input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </label>
+          <label className="form-field">
+            Nueva contraseña
+            <input
+              className="form-input"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Dejar vacío para mantener la actual"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <span className="form-help">Si la dejás vacía, se conserva tu contraseña actual.</span>
+          </label>
+          <div className="form-actions">
+            <button className="button button-primary" type="submit" disabled={saving}>
+              {saving ? 'Guardando…' : 'Guardar cambios'}
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }

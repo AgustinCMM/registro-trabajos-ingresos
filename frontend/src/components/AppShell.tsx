@@ -1,0 +1,116 @@
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
+import { getCurrentUserRequest, logoutRequest } from '../services/user.service';
+
+type AppShellProps = {
+  children: ReactNode;
+};
+
+function NavIcon({ kind }: { kind: 'panel' | 'work' | 'clients' | 'payments' | 'admin' | 'assistant' }) {
+  const paths = {
+    panel: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></>,
+    work: <><rect x="3" y="7" width="18" height="14" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18" /></>,
+    clients: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
+    payments: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h3" /></>,
+    admin: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8H16l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 1.8Z" transform="translate(-1 -1) scale(.98)" /></>,
+    assistant: <><path d="m12 3 1.4 5.6L19 10l-5.6 1.4L12 17l-1.4-5.6L5 10l5.6-1.4L12 3Z" /><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16ZM5 2l.6 2.4L8 5l-2.4.6L5 8l-.6-2.4L2 5l2.4-.6L5 2Z" /></>,
+  };
+
+  return (
+    <span className="sidebar-link-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24">{paths[kind]}</svg>
+    </span>
+  );
+}
+
+export function AppShell({ children }: AppShellProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [username, setUsername] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
+  const pageTitles: Record<string, string> = {
+    '/dashboard': 'Panel',
+    '/profile': 'Mi perfil',
+    '/admin': 'Administración',
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    getCurrentUserRequest()
+      .then((user) => {
+        if (!isMounted) return;
+        setUsername(user.username);
+        setIsAdmin(user.role === 'ADMIN');
+      })
+      .catch(() => {
+        logoutRequest();
+        navigate('/login', { replace: true });
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [navigate]);
+
+  const handleLogout = () => {
+    logoutRequest();
+    navigate('/login');
+  };
+
+  return (
+    <div className="app-shell">
+      <aside className="app-sidebar" aria-label="Navegación principal">
+        <Link className="brand-lockup" to="/dashboard" aria-label="Rendimium, ir al panel">
+          <img className="brand-logo" src="/logo-rendimium.svg" alt="Rendimium" />
+        </Link>
+        <div className="sidebar-divider" />
+
+        <nav className="sidebar-nav">
+          <NavLink to="/dashboard" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
+            <NavIcon kind="panel" />Panel
+          </NavLink>
+          <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
+            <NavIcon kind="work" />Trabajos<span className="sidebar-soon">Próximo</span>
+          </span>
+          <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
+            <NavIcon kind="clients" />Clientes<span className="sidebar-soon">Próximo</span>
+          </span>
+          <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
+            <NavIcon kind="payments" />Cobros<span className="sidebar-soon">Próximo</span>
+          </span>
+          {isAdmin && (
+            <NavLink to="/admin" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
+              <NavIcon kind="admin" />Administración
+            </NavLink>
+          )}
+          <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
+            <NavIcon kind="assistant" />Asistente IA<span className="sidebar-soon">Próximo</span>
+          </span>
+        </nav>
+
+        <div className="sidebar-spacer" />
+        <div className="sidebar-bottom">
+          <NavLink to="/profile" className={({ isActive }) => `sidebar-bottom-link${isActive ? ' active' : ''}`}>
+            <NavIcon kind="clients" />Mi perfil
+          </NavLink>
+          <button type="button" className="sidebar-logout" onClick={handleLogout}>
+            <span className="sidebar-link-icon" aria-hidden="true">↪</span>Cerrar sesión
+          </button>
+        </div>
+      </aside>
+
+      <div className="app-main">
+        <header className="app-topbar">
+          <h1 className="topbar-title">{pageTitles[location.pathname] ?? 'Rendimium'}</h1>
+          <Link className="topbar-account" to="/profile">
+            <span className="account-avatar" aria-hidden="true">{username.trim().charAt(0).toLocaleUpperCase('es') || '·'}</span>
+            Mi perfil
+          </Link>
+        </header>
+        <main className="app-content">{children}</main>
+      </div>
+    </div>
+  );
+}

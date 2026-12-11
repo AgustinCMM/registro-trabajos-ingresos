@@ -4,11 +4,12 @@ import { RegisterPage } from './components/RegisterPage';
 import { DashboardPage } from './components/DashboardPage';
 import { ProfilePage } from './components/ProfilePage';
 import { AdminPage } from './components/AdminPage';
+import { AppShell } from './components/AppShell';
 
 // Componente envoltorio que protege rutas privadas verificando si existe token
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const token = localStorage.getItem('token');
-  return token ? <>{children}</> : <Navigate to="/login" replace />;
+  return token ? <AppShell>{children}</AppShell> : <Navigate to="/login" replace />;
 }
 
 export function App() {

@@ -5,8 +5,6 @@ import type { User } from '../types/auth.types';
 
 export function DashboardPage() {
   const navigate = useNavigate();
-
-  // Estado para los datos reales del usuario obtenidos desde el backend
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -14,35 +12,86 @@ export function DashboardPage() {
     getCurrentUserRequest()
       .then((userData) => setUser(userData))
       .catch(() => {
-        // Si el token no es válido o expiró, cierra sesión y redirige al login
         logoutRequest();
         navigate('/login');
       })
       .finally(() => setLoading(false));
   }, [navigate]);
 
-  const handleLogout = () => {
-    logoutRequest();
-    navigate('/login');
-  };
-
   if (loading) {
-    return <p style={{ textAlign: 'center', marginTop: '3rem' }}>Cargando perfil...</p>;
+    return <div className="surface-card loading-state" role="status">Cargando tu panel…</div>;
   }
 
   return (
-    <div style={{ maxWidth: '600px', margin: '3rem auto', fontFamily: 'sans-serif' }}>
-      <h2>Panel Principal</h2>
-      {user && (
-        <p>
-          Bienvenido, <strong>{user.name}</strong> (@{user.username}) — Rol: <strong>{user.role}</strong>
-        </p>
-      )}
-      <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-        <Link to="/profile">Editar mi perfil</Link>
-        {user?.role === 'ADMIN' && <Link to="/admin">Administración</Link>}
-        <button onClick={handleLogout}>Cerrar sesión</button>
+    <>
+      <section className="welcome-panel">
+        <div className="welcome-content">
+          <p className="page-eyebrow">Tu espacio de trabajo</p>
+          <h2 className="page-title">Hola{user?.name ? `, ${user.name}` : ''}</h2>
+          <p className="page-description">
+            Bienvenido a Rendimium. Desde aquí podrás organizar tu actividad y consultar su rendimiento.
+          </p>
+        </div>
+      </section>
+
+      <div className="dashboard-grid">
+        <section className="surface-card section-card dashboard-info">
+          <div>
+            <div className="section-heading">
+              <div>
+                <h3 className="section-title">Tu cuenta</h3>
+                <p className="section-caption">Datos asociados a tu perfil.</p>
+              </div>
+              <span className="profile-role">{user?.role === 'ADMIN' ? 'Administrador' : 'Usuario'}</span>
+            </div>
+            <div className="account-details">
+              <div>
+                <span className="detail-label">Nombre</span>
+                <span className="detail-value">{user?.name ?? '—'}</span>
+              </div>
+              <div>
+                <span className="detail-label">Usuario</span>
+                <span className="detail-value">{user?.username ? `@${user.username}` : '—'}</span>
+              </div>
+              <div>
+                <span className="detail-label">Correo electrónico</span>
+                <span className="detail-value">{user?.email ?? '—'}</span>
+              </div>
+              <div>
+                <span className="detail-label">Estado</span>
+                <span className="status-badge status-active">Cuenta activa</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="surface-card section-card">
+          <div className="section-heading">
+            <div>
+              <h3 className="section-title">Accesos rápidos</h3>
+              <p className="section-caption">Administrá tu cuenta.</p>
+            </div>
+          </div>
+          <div className="quick-links">
+            <Link className="quick-link-card" to="/profile">
+              Editar mi perfil <span className="quick-link-arrow" aria-hidden="true">→</span>
+            </Link>
+            {user?.role === 'ADMIN' && (
+              <Link className="quick-link-card" to="/admin">
+                Administración de usuarios <span className="quick-link-arrow" aria-hidden="true">→</span>
+              </Link>
+            )}
+          </div>
+        </section>
       </div>
-    </div>
+
+      <section className="coming-soon-card" aria-label="Módulos en preparación">
+        <div>
+          <strong>Estamos preparando tus módulos de trabajo</strong>
+          <p>La gestión de trabajos, jornadas y cobros se incorporará en las próximas etapas.</p>
+        </div>
+        <span className="coming-soon-badge">En desarrollo</span>
+      </section>
+    </>
   );
 }

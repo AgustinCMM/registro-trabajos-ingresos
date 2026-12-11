@@ -4,7 +4,6 @@ import { loginRequest } from '../services/user.service';
 
 export function LoginPage() {
   const navigate = useNavigate();
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -17,45 +16,61 @@ export function LoginPage() {
 
     try {
       await loginRequest({ email, password });
-      // Redirige al panel principal una vez guardado el token
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{ maxWidth: '400px', margin: '3rem auto', fontFamily: 'sans-serif' }}>
-      <h2>Iniciar sesión</h2>
+    <div className="auth-page">
+      <section className="auth-card" aria-labelledby="login-title">
+        <div className="auth-brand">
+          <img className="brand-mark" src="/favicon.svg" alt="" />
+          <span>Rendimium</span>
+        </div>
+        <p className="page-eyebrow">Tu espacio de trabajo</p>
+        <h1 className="page-title" id="login-title">Iniciar sesión</h1>
+        <p className="auth-copy">Ingresa a tu cuenta para continuar.</p>
 
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+        {error && <p className="feedback feedback-error" role="alert">{error}</p>}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <input
-          type="email"
-          placeholder="Correo electrónico"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <input
-          type="password"
-          placeholder="Contraseña"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+        <form className="form-stack" onSubmit={handleSubmit}>
+          <label className="form-field">
+            Correo electrónico
+            <input
+              className="form-input"
+              type="email"
+              autoComplete="email"
+              placeholder="nombre@correo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </label>
+          <label className="form-field">
+            Contraseña
+            <input
+              className="form-input"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Tu contraseña"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+          <button className="button button-primary" type="submit" disabled={loading}>
+            {loading ? 'Ingresando…' : 'Ingresar'}
+          </button>
+        </form>
 
-        <button type="submit" disabled={loading}>
-          {loading ? 'Entrando...' : 'Entrar'}
-        </button>
-      </form>
-
-      <p style={{ marginTop: '1rem' }}>
-        ¿No tienes cuenta? <Link to="/register">Regístrate aquí</Link>
-      </p>
+        <p className="auth-footer">
+          ¿Todavía no tienes una cuenta? <Link to="/register">Crear cuenta</Link>
+        </p>
+      </section>
     </div>
   );
 }
