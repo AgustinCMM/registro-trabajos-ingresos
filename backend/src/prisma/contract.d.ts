@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'048594bfa7019575585a0ac8a18cb5b33c57e849f6edc0f0ac48ae3d4d5a3402'>;
+  StorageHashBase<'59b7b779eaab45a2fe2739ab75b5dc48d19ef3ebdae3aeb942ee4a7f6f8ef35c'>;
 export type ExecutionHash =
   ExecutionHashBase<'6af348abd699e1b0a0e911a7d2da008ff3a1d475a3fb1b36540365f78ad570d0'>;
 export type ProfileHash =
@@ -325,6 +325,7 @@ export namespace Models {
     email: FieldOutputTypes['public']['User']['email'];
     id: FieldOutputTypes['public']['User']['id'];
     isActive: FieldOutputTypes['public']['User']['isActive'];
+    isProtectedAdmin: FieldOutputTypes['public']['User']['isProtectedAdmin'];
     lastLogin: FieldOutputTypes['public']['User']['lastLogin'];
     name: FieldOutputTypes['public']['User']['name'];
     password: FieldOutputTypes['public']['User']['password'];
@@ -403,6 +404,16 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly isProtectedAdmin: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
                   readonly many: false;
                 };
@@ -503,6 +514,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
+              readonly isProtectedAdmin: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly lastLogin: {
                 readonly nullable: true;
                 readonly type: {
@@ -539,6 +554,7 @@ type ContractBase = Omit<
                 readonly email: { readonly column: 'email' };
                 readonly id: { readonly column: 'id' };
                 readonly isActive: { readonly column: 'isActive' };
+                readonly isProtectedAdmin: { readonly column: 'isProtectedAdmin' };
                 readonly lastLogin: { readonly column: 'lastLogin' };
                 readonly name: { readonly column: 'name' };
                 readonly password: { readonly column: 'password' };

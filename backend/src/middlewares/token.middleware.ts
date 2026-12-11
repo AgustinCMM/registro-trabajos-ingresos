@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { validateToken } from "../services/token.service";
+import { getAuthenticatedUserService } from "../services/user.service";
 
 // Extiende la interfaz Request para que TypeScript reconozca req.user
 export interface AuthRequest extends Request {
@@ -9,7 +10,11 @@ export interface AuthRequest extends Request {
   };
 }
 
-export function validateUserToken(req: AuthRequest, res: Response, next: NextFunction) {
+export async function validateUserToken(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   const authHeader = req.headers.authorization;
 
   // Comprueba que llega el header "Bearer <token>"
@@ -26,12 +31,35 @@ export function validateUserToken(req: AuthRequest, res: Response, next: NextFun
     return;
   }
 
+  let decoded: unknown;
   try {
-    // Verifica firma y expiración usando la capa de servicios
-    const decoded = validateToken(token) as { id: string; role: "USER" | "ADMIN" };
-    req.user = decoded; // Guarda id y role en la petición para las siguientes capas
-    next();
-  } catch (error) {
+    decoded = validateToken(token);
+  } catch {
     res.status(401).json({ message: "Token inválido o expirado" });
+    return;
+  }
+
+  if (
+    !decoded ||
+    typeof decoded !== "object" ||
+    !("id" in decoded) ||
+    typeof decoded.id !== "string"
+  ) {
+    res.status(401).json({ message: "Token inválido o malformado" });
+    return;
+  }
+
+  try {
+    // Usa el estado y rol actuales de la base de datos, no los claims del JWT
+    const currentUser = await getAuthenticatedUserService(decoded.id);
+    if (!currentUser) {
+      res.status(401).json({ message: "La cuenta no existe o está inactiva" });
+      return;
+    }
+
+    req.user = currentUser;
+    next();
+  } catch {
+    res.status(500).json({ message: "No se pudo validar el estado de la cuenta" });
   }
 }

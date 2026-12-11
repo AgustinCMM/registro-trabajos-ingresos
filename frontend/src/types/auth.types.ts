@@ -6,6 +6,7 @@ export interface User {
   email: string;
   role: 'USER' | 'ADMIN';
   isActive?: boolean;
+  isProtectedAdmin?: boolean;
   lastLogin?: string | null;
 }
 

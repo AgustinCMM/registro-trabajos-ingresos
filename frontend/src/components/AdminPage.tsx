@@ -176,6 +176,7 @@ export function AdminPage() {
         <tbody>
           {sortedUsers.map((u) => {
             const active = u.isActive ?? true;
+            const isProtectedAdmin = u.isProtectedAdmin ?? false;
             const isSelf = currentUser?.id === u.id;
             const busy = actionId === u.id;
 
@@ -183,7 +184,9 @@ export function AdminPage() {
               <tr key={u.id} style={{ borderBottom: '1px solid #eee' }}>
                 <td style={{ padding: '0.5rem' }}>{u.email}</td>
                 <td style={{ padding: '0.5rem' }}>@{u.username}</td>
-                <td style={{ padding: '0.5rem' }}>{u.role}</td>
+                <td style={{ padding: '0.5rem' }}>
+                  {u.role}{isProtectedAdmin ? ' · Admin protegido' : ''}
+                </td>
                 <td style={{ padding: '0.5rem' }}>{active ? 'Activo' : 'Inactivo'}</td>
                 <td style={{ padding: '0.5rem' }}>
                   {u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : '-'}
@@ -191,15 +194,17 @@ export function AdminPage() {
                 <td style={{ padding: '0.5rem', display: 'flex', gap: '0.5rem' }}>
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || isProtectedAdmin}
                     onClick={() => handleToggleRole(u)}
+                    title={isProtectedAdmin ? 'Esta cuenta está protegida' : undefined}
                   >
-                    Cambiar rol
+                    {isProtectedAdmin ? 'Rol protegido' : 'Cambiar rol'}
                   </button>
                   <button
                     type="button"
-                    disabled={busy || (isSelf && active)}
+                    disabled={busy || isProtectedAdmin || (isSelf && active)}
                     onClick={() => handleToggleStatus(u)}
+                    title={isProtectedAdmin ? 'Esta cuenta no se puede desactivar' : undefined}
                   >
                     {active ? 'Desactivar' : 'Activar'}
                   </button>

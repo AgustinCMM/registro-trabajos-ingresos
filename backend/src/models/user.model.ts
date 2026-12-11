@@ -14,6 +14,7 @@ export async function registerUserModel(
     password,
     role: "USER",
     isActive: true,
+    isProtectedAdmin: false,
   });
 
   return created;
@@ -65,14 +66,111 @@ export async function updateUserProfileModel(
   return updated;
 }
 
-// Actualiza el rol de un usuario por su ID
-export async function updateUserRoleModel(id: string, role: "USER" | "ADMIN") {
-  const updated = await db.orm.public.User.where({ id }).update({ role });
-  return updated;
+// Protege una cuenta existente por email durante la inicialización, nunca desde una ruta pública
+export async function protectAdminByEmailModel(email: string) {
+  return db.transaction(async (tx) => {
+    const users = await tx.orm.public.User.all();
+    const targetUser = users.find(
+      (user) => user.email.trim().toLowerCase() === email
+    );
+
+    if (!targetUser) {
+      return { status: "NOT_FOUND" as const };
+    }
+
+    const existingProtectedAdmin = users.find((user) => user.isProtectedAdmin);
+    if (existingProtectedAdmin && existingProtectedAdmin.id !== targetUser.id) {
+      return { status: "ALREADY_CONFIGURED" as const };
+    }
+
+    const updatedUser = await tx.orm.public.User.where({ id: targetUser.id }).update({
+      role: "ADMIN",
+      isActive: true,
+      isProtectedAdmin: true,
+    });
+
+    return { status: "PROTECTED" as const, user: updatedUser };
+  });
 }
 
-// Actualiza el estado activo/inactivo de un usuario por su ID
-export async function updateUserStatusModel(id: string, isActive: boolean) {
-  const updated = await db.orm.public.User.where({ id }).update({ isActive });
-  return updated;
+// Actualiza roles bajo un bloqueo compartido para serializar cambios administrativos
+export async function updateUserRoleSafelyModel(id: string, role: "USER" | "ADMIN") {
+  return db.transaction(async (tx) => {
+    const protectedAdmin = await tx.orm.public.User
+      .where({ isProtectedAdmin: true })
+      .forNoKeyUpdate()
+      .first();
+
+    if (!protectedAdmin) {
+      return { status: "PROTECTED_ADMIN_NOT_CONFIGURED" as const };
+    }
+
+    const targetUser = await tx.orm.public.User.where({ id }).first();
+    if (!targetUser) {
+      return { status: "NOT_FOUND" as const };
+    }
+
+    if (targetUser.isProtectedAdmin) {
+      return { status: "PROTECTED" as const };
+    }
+
+    if (targetUser.role === "ADMIN" && targetUser.isActive && role !== "ADMIN") {
+      const activeAdmins = await tx.orm.public.User.where({
+        role: "ADMIN",
+        isActive: true,
+      }).all();
+
+      if (activeAdmins.length <= 1) {
+        return { status: "LAST_ADMIN" as const };
+      }
+    }
+
+    const updatedUser = await tx.orm.public.User.where({ id }).update({ role });
+    if (!updatedUser) {
+      return { status: "NOT_FOUND" as const };
+    }
+
+    return { status: "UPDATED" as const, user: updatedUser };
+  });
+}
+
+// Actualiza estados bajo el mismo bloqueo para evitar carreras con el cambio de roles
+export async function updateUserStatusSafelyModel(id: string, isActive: boolean) {
+  return db.transaction(async (tx) => {
+    const protectedAdmin = await tx.orm.public.User
+      .where({ isProtectedAdmin: true })
+      .forNoKeyUpdate()
+      .first();
+
+    if (!protectedAdmin) {
+      return { status: "PROTECTED_ADMIN_NOT_CONFIGURED" as const };
+    }
+
+    const targetUser = await tx.orm.public.User.where({ id }).first();
+    if (!targetUser) {
+      return { status: "NOT_FOUND" as const };
+    }
+
+    if (targetUser.isProtectedAdmin) {
+      return { status: "PROTECTED" as const };
+    }
+
+    if (targetUser.role === "ADMIN" && targetUser.isActive && !isActive) {
+      const activeAdmins = await tx.orm.public.User.where({
+        role: "ADMIN",
+        isActive: true,
+      }).all();
+
+      if (activeAdmins.length <= 1) {
+        return { status: "LAST_ADMIN" as const };
+      }
+    }
+
+    const updatedUser = await tx.orm.public.User.where({ id }).update({ isActive });
+    if (!updatedUser) {
+      return { status: "NOT_FOUND" as const };
+    }
+
+    return { status: "UPDATED" as const, user: updatedUser };
+  });
 }

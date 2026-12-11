@@ -26,6 +26,7 @@ function formatAdminUser(user: {
   email: string;
   role: string;
   isActive?: boolean;
+  isProtectedAdmin?: boolean;
   lastLogin?: Date | string | null;
 }) {
   return {
@@ -35,19 +36,9 @@ function formatAdminUser(user: {
     email: user.email,
     role: user.role,
     isActive: user.isActive ?? true,
+    isProtectedAdmin: user.isProtectedAdmin ?? false,
     lastLogin: user.lastLogin ?? null,
   };
-}
-
-// Comprueba si existe al menos otro administrador activo distinto al usuario indicado
-async function hasOtherActiveAdmin(excludedUserId: string): Promise<boolean> {
-  const users = await userModel.getAllUsersModel();
-  return users.some(
-    (u) =>
-      u.id !== excludedUserId &&
-      u.role === "ADMIN" &&
-      (u.isActive ?? true)
-  );
 }
 
 // Lógica para registrar un usuario
@@ -159,6 +150,17 @@ export async function getCurrentUserService(req: AuthRequest) {
   }
 }
 
+// Devuelve solo identidad y rol vigentes para validar cada petición protegida
+export async function getAuthenticatedUserService(userId: string) {
+  const user = await userModel.getUserByIdModel(userId);
+  if (!user || !user.isActive) return null;
+
+  return {
+    id: user.id,
+    role: user.role,
+  };
+}
+
 // Obtiene todos los usuarios (solo accesible para rol ADMIN)
 export async function getAllUsersService() {
   try {
@@ -255,33 +257,24 @@ export async function updateUserRoleService(req: AuthRequest) {
       return { status: 400, message: "No puedes quitar tu propio rol de administrador" };
     }
 
-    const targetUser = await userModel.getUserByIdModel(id);
-    if (!targetUser) {
+    const result = await userModel.updateUserRoleSafelyModel(id, role);
+    if (result.status === "NOT_FOUND") {
       return { status: 404, message: "Usuario no encontrado" };
     }
-
-    // Evita degradar al último administrador activo del sistema
-    if (targetUser.role === "ADMIN" && role !== "ADMIN") {
-      const hasOtherAdmin = await hasOtherActiveAdmin(id);
-      if (!hasOtherAdmin) {
-        return {
-          status: 400,
-          message: "Debe existir al menos un administrador activo en el sistema",
-        };
-      }
+    if (result.status === "PROTECTED") {
+      return { status: 403, message: "No se puede cambiar el rol del administrador protegido" };
     }
-
-    await userModel.updateUserRoleModel(id, role);
-    const updatedUser = await userModel.getUserByIdModel(id);
-
-    if (!updatedUser) {
-      return { status: 404, message: "Usuario no encontrado tras actualizar" };
+    if (result.status === "LAST_ADMIN") {
+      return { status: 409, message: "Debe quedar al menos un administrador activo" };
+    }
+    if (result.status === "PROTECTED_ADMIN_NOT_CONFIGURED") {
+      return { status: 503, message: "La cuenta de administrador protegido aún no está configurada" };
     }
 
     return {
       status: 200,
       message: "Rol actualizado correctamente",
-      user: formatAdminUser(updatedUser),
+      user: formatAdminUser(result.user),
     };
   } catch {
     return { status: 500, message: "Error interno al actualizar el rol del usuario" };
@@ -307,33 +300,24 @@ export async function updateUserStatusService(req: AuthRequest) {
       return { status: 400, message: "No puedes desactivar tu propia cuenta" };
     }
 
-    const targetUser = await userModel.getUserByIdModel(id);
-    if (!targetUser) {
+    const result = await userModel.updateUserStatusSafelyModel(id, isActive);
+    if (result.status === "NOT_FOUND") {
       return { status: 404, message: "Usuario no encontrado" };
     }
-
-    // Evita desactivar al único administrador activo del sistema
-    if (targetUser.role === "ADMIN" && !isActive) {
-      const hasOtherAdmin = await hasOtherActiveAdmin(id);
-      if (!hasOtherAdmin) {
-        return {
-          status: 400,
-          message: "No puedes desactivar al único administrador activo",
-        };
-      }
+    if (result.status === "PROTECTED") {
+      return { status: 403, message: "No se puede desactivar al administrador protegido" };
     }
-
-    await userModel.updateUserStatusModel(id, isActive);
-    const updatedUser = await userModel.getUserByIdModel(id);
-
-    if (!updatedUser) {
-      return { status: 404, message: "Usuario no encontrado tras actualizar" };
+    if (result.status === "LAST_ADMIN") {
+      return { status: 409, message: "No puedes desactivar al último administrador activo" };
+    }
+    if (result.status === "PROTECTED_ADMIN_NOT_CONFIGURED") {
+      return { status: 503, message: "La cuenta de administrador protegido aún no está configurada" };
     }
 
     return {
       status: 200,
       message: isActive ? "Usuario activado correctamente" : "Usuario desactivado correctamente",
-      user: formatAdminUser(updatedUser),
+      user: formatAdminUser(result.user),
     };
   } catch {
     return { status: 500, message: "Error interno al actualizar el estado del usuario" };

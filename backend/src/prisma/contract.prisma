@@ -8,15 +8,16 @@ enum Role {
 
 // Tabla de usuarios
 model User {
-  id           String    @id @onCreate(uuid()) // Identificador único universal generado por el cliente
-  name         String                          // Nombre real o completo del usuario
-  username     String    @unique               // Nombre de usuario único para identificar la cuenta
-  email        String    @unique               // Evita registros duplicados con el mismo correo
-  password     String                          // Guarda el hash encriptado
-  role         Role      @default(USER)        // Por defecto todo registro nuevo es usuario normal
-  isActive     Boolean   @default(true)        // Permite al Admin desactivar cuentas sin borrarlas
-  aiUsageCount Int       @default(0)           // Contador de consultas al asistente de IA
-  aiUsageMonth String?                         // Mes activo del contador (ej. "2026-11")
-  lastLogin    DateTime?                       // Fecha del último inicio de sesión
-  createdAt    DateTime  @default(now())       // Fecha de creación automática
+  id                String    @id @onCreate(uuid()) // Identificador único universal generado por el cliente
+  name              String                          // Nombre real o completo del usuario
+  username          String    @unique               // Nombre de usuario único para identificar la cuenta
+  email             String    @unique               // Evita registros duplicados con el mismo correo
+  password          String                          // Guarda el hash encriptado
+  role              Role      @default(USER)        // Por defecto todo registro nuevo es usuario normal
+  isActive          Boolean   @default(true)        // Permite al Admin desactivar cuentas sin borrarlas
+  isProtectedAdmin  Boolean   @default(false)       // Cuenta propietaria que no puede degradarse ni desactivarse
+  aiUsageCount      Int       @default(0)           // Contador de consultas al asistente de IA
+  aiUsageMonth      String?                         // Mes activo del contador (ej. "2026-11")
+  lastLogin         DateTime?                       // Fecha del último inicio de sesión
+  createdAt         DateTime  @default(now())       // Fecha de creación automática
 }
