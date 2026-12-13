@@ -1,8 +1,14 @@
+import crypto from "node:crypto";
 import type { Request } from "express";
 import bcrypt from "bcryptjs";
 import * as userModel from "../models/user.model";
 import { createToken } from "./token.service";
+import { sendResetPasswordEmail } from "./mail.service";
 import type { AuthRequest } from "../middlewares/token.middleware";
+
+const FRONTEND_URL = (process.env.FRONTEND_URL || "https://rendimium.vercel.app")
+  .trim()
+  .replace(/\/$/, "");
 
 // Limpia y valida que el ID de ruta sea un string no vacío
 function parseUserId(rawId: unknown): string | null {
@@ -53,11 +59,12 @@ export async function registerUserService(req: Request) {
   }
 
   try {
+    const normalizedEmail = String(email).trim().toLowerCase();
     const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = await userModel.registerUserModel(
-      name,
-      username,
-      email,
+      String(name).trim(),
+      String(username).trim(),
+      normalizedEmail,
       hashedPassword
     );
 
@@ -95,7 +102,8 @@ export async function loginUserService(req: Request) {
   }
 
   try {
-    const userData = await userModel.getUserByEmailModel(email);
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const userData = await userModel.getUserByEmailModel(normalizedEmail);
 
     if (!userData || !userData.isActive) {
       return { status: 401, message: "Credenciales inválidas" };
@@ -119,6 +127,74 @@ export async function loginUserService(req: Request) {
     };
   } catch {
     return { status: 500, message: "Error interno del servidor al iniciar sesión" };
+  }
+}
+
+// Genera un token de recuperación y envía el enlace por correo
+export async function forgotPasswordService(req: Request) {
+  const rawEmail = req.body?.email;
+  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+
+  if (!email) {
+    return { status: 400, message: "El correo electrónico es obligatorio" };
+  }
+
+  const responseMessage =
+    "Si existe una cuenta activa asociada a ese correo, recibirás un enlace para restablecer tu contraseña.";
+
+  try {
+    const user = await userModel.getUserByEmailModel(email);
+
+    if (!user || !user.isActive) {
+      return { status: 200, message: responseMessage };
+    }
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+    await userModel.setResetPasswordTokenModel(user.id, tokenHash, expiresAt);
+
+    const resetUrl = `${FRONTEND_URL}/reset-password?token=${rawToken}`;
+    await sendResetPasswordEmail(user.email, resetUrl);
+
+    return { status: 200, message: responseMessage };
+  } catch {
+    return { status: 500, message: "Error al procesar la solicitud de recuperación" };
+  }
+}
+
+// Valida el token de recuperación y actualiza la contraseña del usuario
+export async function resetPasswordService(req: Request) {
+  const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+
+  if (!token || !password) {
+    return { status: 400, message: "Token y nueva contraseña obligatorios" };
+  }
+
+  if (password.length < 8) {
+    return { status: 400, message: "La contraseña debe tener al menos 8 caracteres" };
+  }
+
+  try {
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const user = await userModel.getUserByResetTokenHashModel(tokenHash);
+
+    if (!user || !user.isActive || !user.resetTokenExpiresAt) {
+      return { status: 400, message: "El enlace no es válido o ha caducado" };
+    }
+
+    if (new Date(user.resetTokenExpiresAt).getTime() <= Date.now()) {
+      return { status: 400, message: "El enlace ha caducado. Solicita uno nuevo" };
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await userModel.updatePasswordAndClearResetTokenModel(user.id, hashedPassword);
+
+    return { status: 200, message: "Contraseña actualizada correctamente" };
+  } catch {
+    return { status: 500, message: "Error al restablecer la contraseña" };
   }
 }
 
@@ -194,7 +270,7 @@ export async function updateUserProfileService(req: AuthRequest) {
 
     if (name && name.trim() !== "") dataToUpdate.name = name.trim();
     if (username && username.trim() !== "") dataToUpdate.username = username.trim();
-    if (email && email.trim() !== "") dataToUpdate.email = email.trim();
+    if (email && email.trim() !== "") dataToUpdate.email = email.trim().toLowerCase();
 
     if (password && password.trim() !== "") {
       if (password.length < 6) {

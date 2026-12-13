@@ -14,6 +14,18 @@ export async function loginUserController(req: Request, res: Response) {
   res.status(response.status).json(response);
 }
 
+// Controlador para POST /forgot-password
+export async function forgotPasswordController(req: Request, res: Response) {
+  const response = await userService.forgotPasswordService(req);
+  res.status(response.status).json(response);
+}
+
+// Controlador para POST /reset-password
+export async function resetPasswordController(req: Request, res: Response) {
+  const response = await userService.resetPasswordService(req);
+  res.status(response.status).json(response);
+}
+
 // Controlador para GET /me
 export async function getCurrentUserController(req: AuthRequest, res: Response) {
   const response = await userService.getCurrentUserService(req);

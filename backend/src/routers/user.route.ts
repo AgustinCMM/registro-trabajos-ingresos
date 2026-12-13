@@ -2,6 +2,8 @@ import express from "express";
 import {
   registerUserController,
   loginUserController,
+  forgotPasswordController,
+  resetPasswordController,
   getCurrentUserController,
   updateUserProfileController,
   getAllUsersController,
@@ -16,6 +18,8 @@ const router = express.Router();
 // Rutas públicas de autenticación
 router.post("/register", registerUserController);
 router.post("/login", loginUserController);
+router.post("/forgot-password", forgotPasswordController);
+router.post("/reset-password", resetPasswordController);
 
 // Rutas protegidas de usuario autenticado
 router.get("/me", validateUserToken, getCurrentUserController);

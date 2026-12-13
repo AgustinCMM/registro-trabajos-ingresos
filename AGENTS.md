@@ -16,6 +16,17 @@ Organizado en `src/` con:
 * `types/`: Interfaces y tipos TypeScript.
 * (Y las vistas/páginas que uses según el enrutado).
 
+### Diseño responsive (frontend)
+- Conserva la identidad visual de Rendimium: azul marino para navegación, azul para acciones principales, fondos claros, tarjetas blancas, bordes suaves y jerarquía tipográfica consistente.
+- Sigue el enfoque desktop-first y los breakpoints compartidos de `frontend/src/App.css`: escritorio por encima de 980 px, vista compacta hasta 980 px, móvil hasta 720 px y móvil estrecho hasta 440 px. Si un componente necesita otro breakpoint, justifícalo por su contenido y mantenlo dentro de `App.css` salvo que exista una hoja propia para ese componente.
+- En escritorio, usa la barra lateral fija de 252 px; entre 721 y 980 px, reduce su ancho a 220 px; hasta 720 px, conviértela en una navegación superior con desplazamiento horizontal y elimina el margen lateral del contenido.
+- Refluye las cuadrículas de dos columnas a una columna en pantallas compactas; en móvil, apila campos, acciones y encabezados cuando el ancho ya no permita leerlos cómodamente.
+- Prefiere `minmax(0, 1fr)`, anchos fluidos, `min()`, `max()` y `clamp()` frente a anchos rígidos. Evita desbordamiento horizontal de la página; para tablas anchas, conserva las columnas dentro de un contenedor con desplazamiento horizontal.
+- Mantén los formularios dentro del ancho de la pantalla, las tarjetas con padding adaptable y los botones cómodos para interacción táctil. Usa `overflow-wrap` para emails y nombres largos.
+- Conserva el orden semántico y la prioridad del contenido al cambiar de columnas a filas; no ocultes datos o acciones importantes solo por reducir el viewport.
+- Al añadir o modificar una pantalla, adapta sus clases a los tokens y componentes existentes (`auth-card`, `form-stack`, `form-field`, `form-input`, `surface-card`, `button`, `feedback`) antes de crear patrones nuevos.
+- Comprueba cada vista en anchuras representativas de 1440 px, 980 px, 720 px, 440 px y 320 px; corrige solapamientos, controles recortados y desplazamiento horizontal inesperado.
+
 ## 2. Principios de diseño, Clean Code y buenas prácticas
 - **DRY (Don't Repeat Yourself):**
   - Centraliza la lógica repetida en funciones puras, utilidades (`utils/`), hooks personalizados (`hooks/` en frontend) o middlewares compartidos (`middlewares/` en backend).

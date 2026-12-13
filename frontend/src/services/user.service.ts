@@ -4,6 +4,10 @@ import type {
   AuthResponse,
   User,
   UpdateProfilePayload,
+  ForgotPasswordPayload,
+  ForgotPasswordResponse,
+  ResetPasswordPayload,
+  ResetPasswordResponse,
 } from '../types/auth.types';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000')
@@ -87,6 +91,42 @@ export async function updateProfileRequest(data: UpdateProfilePayload): Promise<
   }
 
   return result.user;
+}
+
+// Solicita el envío del correo de recuperación de contraseña
+export async function forgotPasswordRequest(
+  data: ForgotPasswordPayload
+): Promise<ForgotPasswordResponse> {
+  const response = await fetch(`${API_URL}/users/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || 'Error al solicitar la recuperación de contraseña');
+  }
+
+  return result;
+}
+
+// Restablece la contraseña usando el token recibido por correo
+export async function resetPasswordRequest(
+  data: ResetPasswordPayload
+): Promise<ResetPasswordResponse> {
+  const response = await fetch(`${API_URL}/users/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || 'Error al restablecer la contraseña');
+  }
+
+  return result;
 }
 
 // Obtiene todos los usuarios (requiere rol ADMIN en el backend)

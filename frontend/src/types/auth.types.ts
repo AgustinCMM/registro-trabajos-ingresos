@@ -49,3 +49,18 @@ export interface UsersListResponse {
 // Criterios de ordenación de la tabla de usuarios en administración
 export type UserSortField = 'email' | 'username' | 'role' | 'status' | 'lastLogin';
 export type SortDirection = 'asc' | 'desc';
+
+// Recuperación de contraseña
+export interface ForgotPasswordPayload {
+  email: string;
+}
+export interface ForgotPasswordResponse {
+  message: string;
+}
+export interface ResetPasswordPayload {
+  token: string;
+  password: string;
+}
+export interface ResetPasswordResponse {
+  message: string;
+}

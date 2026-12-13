@@ -405,6 +405,12 @@
   background: var(--danger-bg);
 }
 
+.feedback-warning {
+  border-color: #f0ddb0;
+  color: #76500a;
+  background: var(--warning-bg);
+}
+
 .feedback-success {
   border-color: #bce6d5;
   color: #08704e;

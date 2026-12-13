@@ -65,6 +65,9 @@ export function LoginPage() {
           <button className="button button-primary" type="submit" disabled={loading}>
             {loading ? 'Ingresando…' : 'Ingresar'}
           </button>
+          <p className="auth-footer">
+            <Link to="/forgot-password">¿Olvidaste tu contraseña?</Link>
+          </p>
         </form>
 
         <p className="auth-footer">

@@ -66,6 +66,39 @@ export async function updateUserProfileModel(
   return updated;
 }
 
+// Guarda el hash del token de recuperación y su fecha de expiración
+export async function setResetPasswordTokenModel(
+  id: string,
+  resetTokenHash: string,
+  resetTokenExpiresAt: Date
+) {
+  await db.orm.public.User.where({ id }).update({
+    resetTokenHash,
+    resetTokenExpiresAt,
+  });
+}
+
+// Busca un usuario por el hash de su token de recuperación
+export async function getUserByResetTokenHashModel(resetTokenHash: string) {
+  const result = await db.orm.public.User.where({
+    resetTokenHash,
+  }).first();
+
+  return result;
+}
+
+// Actualiza la contraseña y limpia el token de recuperación
+export async function updatePasswordAndClearResetTokenModel(
+  id: string,
+  hashedPassword: string
+) {
+  await db.orm.public.User.where({ id }).update({
+    password: hashedPassword,
+    resetTokenHash: null,
+    resetTokenExpiresAt: null,
+  });
+}
+
 // Protege una cuenta existente por email durante la inicialización, nunca desde una ruta pública
 export async function protectAdminByEmailModel(email: string) {
   return db.transaction(async (tx) => {
