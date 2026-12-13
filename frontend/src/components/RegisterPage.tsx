@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { registerRequest } from '../services/user.service';
+import { MIN_PASSWORD_LENGTH, PASSWORD_MIN_LENGTH_MESSAGE } from '../constants/password';
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -82,11 +83,13 @@ export function RegisterPage() {
               className="form-input"
               type="password"
               autoComplete="new-password"
-              placeholder="Ingresá una contraseña"
+              minLength={MIN_PASSWORD_LENGTH}
+              placeholder={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres`}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+            <span className="form-help">{PASSWORD_MIN_LENGTH_MESSAGE}.</span>
           </label>
           <button className="button button-primary" type="submit" disabled={loading}>
             {loading ? 'Creando cuenta…' : 'Crear cuenta'}

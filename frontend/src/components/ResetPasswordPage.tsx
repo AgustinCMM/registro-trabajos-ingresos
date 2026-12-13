@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { resetPasswordRequest } from '../services/user.service';
+import { MIN_PASSWORD_LENGTH, PASSWORD_MIN_LENGTH_MESSAGE } from '../constants/password';
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -22,8 +23,8 @@ export function ResetPasswordPage() {
       return;
     }
 
-    if (password.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres.');
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`${PASSWORD_MIN_LENGTH_MESSAGE}.`);
       return;
     }
 
@@ -86,11 +87,13 @@ export function ResetPasswordPage() {
                 id="new-password"
                 type="password"
                 autoComplete="new-password"
+                minLength={MIN_PASSWORD_LENGTH}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mínimo 8 caracteres"
+                placeholder={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres`}
               />
+              <span className="form-help">{PASSWORD_MIN_LENGTH_MESSAGE}.</span>
             </label>
 
             <label className="form-field" htmlFor="confirm-password">
@@ -100,6 +103,7 @@ export function ResetPasswordPage() {
                 id="confirm-password"
                 type="password"
                 autoComplete="new-password"
+                minLength={MIN_PASSWORD_LENGTH}
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

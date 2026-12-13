@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import * as userModel from "../models/user.model";
 import { createToken } from "./token.service";
 import { sendResetPasswordEmail } from "./mail.service";
+import { getPasswordValidationError } from "../utils/password.util";
 import type { AuthRequest } from "../middlewares/token.middleware";
 
 const FRONTEND_URL = (process.env.FRONTEND_URL || "https://rendimium.vercel.app")
@@ -56,6 +57,11 @@ export async function registerUserService(req: Request) {
       status: 400,
       message: "Todos los campos son obligatorios",
     };
+  }
+
+  const passwordError = getPasswordValidationError(password);
+  if (passwordError) {
+    return { status: 400, message: passwordError };
   }
 
   try {
@@ -173,8 +179,9 @@ export async function resetPasswordService(req: Request) {
     return { status: 400, message: "Token y nueva contraseña obligatorios" };
   }
 
-  if (password.length < 8) {
-    return { status: 400, message: "La contraseña debe tener al menos 8 caracteres" };
+  const passwordError = getPasswordValidationError(password);
+  if (passwordError) {
+    return { status: 400, message: passwordError };
   }
 
   try {
@@ -272,9 +279,10 @@ export async function updateUserProfileService(req: AuthRequest) {
     if (username && username.trim() !== "") dataToUpdate.username = username.trim();
     if (email && email.trim() !== "") dataToUpdate.email = email.trim().toLowerCase();
 
-    if (password && password.trim() !== "") {
-      if (password.length < 6) {
-        return { status: 400, message: "La contraseña debe tener al menos 6 caracteres" };
+    if (password !== undefined && password !== "") {
+      const passwordError = getPasswordValidationError(password);
+      if (passwordError) {
+        return { status: 400, message: passwordError };
       }
       dataToUpdate.password = await bcrypt.hash(password, 10);
     }

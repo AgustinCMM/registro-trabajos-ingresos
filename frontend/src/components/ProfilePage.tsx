@@ -6,6 +6,7 @@ import {
   logoutRequest,
 } from '../services/user.service';
 import type { UpdateProfilePayload } from '../types/auth.types';
+import { MIN_PASSWORD_LENGTH, PASSWORD_MIN_LENGTH_MESSAGE } from '../constants/password';
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -96,11 +97,12 @@ export function ProfilePage() {
               className="form-input"
               type="password"
               autoComplete="new-password"
+              minLength={MIN_PASSWORD_LENGTH}
               placeholder="Dejar vacío para mantener la actual"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <span className="form-help">Si la dejás vacía, se conserva tu contraseña actual.</span>
+            <span className="form-help">{PASSWORD_MIN_LENGTH_MESSAGE}. Dejala vacía para conservar la actual.</span>
           </label>
           <div className="form-actions">
             <button className="button button-primary" type="submit" disabled={saving}>
