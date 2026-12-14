@@ -1,14 +1,15 @@
+import type React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { LoginPage } from './components/LoginPage';
 import { RegisterPage } from './components/RegisterPage';
 import { ForgotPasswordPage } from './components/ForgotPasswordPage';
 import { ResetPasswordPage } from './components/ResetPasswordPage';
 import { DashboardPage } from './components/DashboardPage';
+import { JobDetailPage } from './components/JobDetailPage';
 import { ProfilePage } from './components/ProfilePage';
 import { AdminPage } from './components/AdminPage';
 import { AppShell } from './components/AppShell';
 
-// Componente envoltorio que protege rutas privadas verificando si existe token
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const token = localStorage.getItem('token');
   return token ? <AppShell>{children}</AppShell> : <Navigate to="/login" replace />;
@@ -31,6 +32,14 @@ export function App() {
           }
         />
         <Route
+          path="/jobs/:id"
+          element={
+            <PrivateRoute>
+              <JobDetailPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
           path="/profile"
           element={
             <PrivateRoute>
@@ -46,7 +55,6 @@ export function App() {
             </PrivateRoute>
           }
         />
-        {/* Cualquier otra ruta redirige al dashboard (que a su vez manda a login si no hay sesión) */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>

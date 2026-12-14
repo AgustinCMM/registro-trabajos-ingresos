@@ -34,6 +34,9 @@ export function AppShell({ children }: AppShellProps) {
     '/profile': 'Mi perfil',
     '/admin': 'Administración',
   };
+  const pageTitle = location.pathname.startsWith('/jobs/')
+    ? 'Trabajos'
+    : pageTitles[location.pathname] ?? 'Rendimium';
 
   useEffect(() => {
     let isMounted = true;
@@ -68,12 +71,22 @@ export function AppShell({ children }: AppShellProps) {
         <div className="sidebar-divider" />
 
         <nav className="sidebar-nav">
-          <NavLink to="/dashboard" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
+          <NavLink
+            to="/dashboard"
+            className={({ isActive }) =>
+              `sidebar-link${isActive && location.hash !== '#trabajos' ? ' active' : ''}`
+            }
+          >
             <NavIcon kind="panel" />Panel
           </NavLink>
-          <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
-            <NavIcon kind="work" />Trabajos<span className="sidebar-soon">Próximo</span>
-          </span>
+          <NavLink
+            to="/dashboard#trabajos"
+            className={() =>
+              `sidebar-link${location.hash === '#trabajos' || location.pathname.startsWith('/jobs/') ? ' active' : ''}`
+            }
+          >
+            <NavIcon kind="work" />Trabajos
+          </NavLink>
           <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
             <NavIcon kind="clients" />Clientes<span className="sidebar-soon">Próximo</span>
           </span>
@@ -103,7 +116,7 @@ export function AppShell({ children }: AppShellProps) {
 
       <div className="app-main">
         <header className="app-topbar">
-          <h1 className="topbar-title">{pageTitles[location.pathname] ?? 'Rendimium'}</h1>
+          <h1 className="topbar-title">{pageTitle}</h1>
           <Link className="topbar-account" to="/profile">
             <span className="account-avatar" aria-hidden="true">{username.trim().charAt(0).toLocaleUpperCase('es') || '·'}</span>
             Mi perfil

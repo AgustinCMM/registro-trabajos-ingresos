@@ -6,6 +6,28 @@ enum Role {
   ADMIN
 }
 
+// Estados operativos de un trabajo
+enum JobStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+// Categorías visibles en los filtros del panel
+enum JobType {
+  EVENT
+  PROJECT
+  EMPLOYMENT
+}
+
+// Estado de un cobro vinculado a un trabajo
+enum PaymentStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
 // Tabla de usuarios
 model User {
   id                  String    @id @onCreate(uuid()) // Identificador único universal generado por el cliente
@@ -22,4 +44,77 @@ model User {
   aiUsageMonth        String?                         // Mes activo del contador (ej. "2026-11")
   lastLogin           DateTime?                       // Fecha del último inicio de sesión
   createdAt           DateTime  @default(now())       // Fecha de creación automática
+
+  jobs                Job[]                           // Trabajos registrados por el usuario
+  workdays            Workday[]                       // Jornadas registradas por el usuario
+  payments            Payment[]                       // Cobros registrados por el usuario
+}
+
+// Trabajos o encargos registrados por el usuario
+model Job {
+  id             String     @id @onCreate(uuid())                 // Identificador único del trabajo
+  userId         String                                           // Propietario del registro (aislamiento por usuario)
+  title          String                                           // Nombre o concepto del trabajo
+  type           JobType    @default(PROJECT)                     // Categoría del trabajo para organizar y filtrar el panel
+  clientName     String?                                          // Cliente o fuente opcional
+  hourlyRate     Decimal?                                         // Tarifa horaria de referencia si aplica
+  expectedIncome Decimal?                                         // Ingreso esperado o estimado (información secundaria)
+  status         JobStatus  @default(ACTIVE)                      // Estado operativo del trabajo
+  hasPendingData Boolean    @default(false)                       // Indica si tiene jornadas o cobros incompletos por completar
+  notes          String?                                          // Notas adicionales
+  createdAt      DateTime   @default(now())                       // Fecha de creación
+  updatedAt      DateTime   @onCreate(now()) @onUpdate(now())     // Última actualización
+
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workdays       Workday[]                                        // Jornadas asociadas a este trabajo
+  payments       Payment[]                                        // Cobros asociados a este trabajo
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, hasPendingData])
+}
+
+// Jornadas o bloques de tiempo trabajados
+model Workday {
+  id           String    @id @onCreate(uuid())                  // Identificador único de la jornada
+  userId       String                                           // Propietario de la jornada
+  jobId        String                                           // Trabajo al que pertenece la jornada
+  workDate     DateTime?                                        // Fecha de referencia de la jornada (opcional si aún no se define)
+  startTime    DateTime?                                        // Hora/instante de entrada
+  endTime      DateTime?                                        // Hora/instante de salida (puede caer al día siguiente si cruza medianoche)
+  breakMinutes Int       @default(0)                            // Minutos de descanso a descontar de la duración
+  minutes      Int?                                             // Duración cerrada en minutos (nula si falta cerrar la jornada)
+  isIncomplete Boolean   @default(false)                        // Marca si faltan datos para calcular horas/rendimiento
+  description  String?                                          // Resumen de lo realizado en la jornada
+  createdAt    DateTime  @default(now())                        // Fecha de registro
+  updatedAt    DateTime  @onCreate(now()) @onUpdate(now())      // Última actualización
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job          Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([userId, workDate])
+  @@index([userId, isIncomplete])
+  @@index([jobId])
+}
+
+// Cobros o pagos previstos/recibidos por trabajo
+model Payment {
+  id           String        @id @onCreate(uuid())                // Identificador único del cobro
+  userId       String                                             // Propietario del cobro
+  jobId        String                                             // Trabajo asociado al cobro
+  amount       Decimal?                                           // Importe del cobro (opcional si aún no está definido)
+  status       PaymentStatus @default(PENDING)                    // Estado del cobro (pendiente, cobrado, anulado)
+  isIncomplete Boolean       @default(false)                      // Marca si falta importe o datos clave para el cómputo
+  dueDate      DateTime?                                          // Fecha prevista de cobro
+  paidAt       DateTime?                                          // Fecha efectiva de cobro
+  notes        String?                                            // Notas o referencia del cobro
+  createdAt    DateTime      @default(now())                      // Fecha de creación
+  updatedAt    DateTime      @onCreate(now()) @onUpdate(now())    // Última actualización
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job          Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([userId, isIncomplete])
+  @@index([jobId])
 }

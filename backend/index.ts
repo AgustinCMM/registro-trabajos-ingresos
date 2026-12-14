@@ -2,6 +2,9 @@ import express from "express";
 import cors from "cors";
 import "dotenv/config";
 import userRouter from "./src/routers/user.route";
+import jobRouter from "./src/routers/job.route";
+import workdayRouter from "./src/routers/workday.route";
+import paymentRouter from "./src/routers/payment.route";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -33,6 +36,9 @@ app.use(express.json()); // Parsea el cuerpo de las peticiones JSON (req.body)
 
 // Montaje de rutas
 app.use("/users", userRouter);
+app.use("/jobs", jobRouter);
+app.use("/workdays", workdayRouter);
+app.use("/payments", paymentRouter);
 
 // Arranque del servidor
 app.listen(PORT, () => {
