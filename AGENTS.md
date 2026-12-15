@@ -1,5 +1,30 @@
 # AGENTS.md — Reglas del Proyecto
 
+## 0. Contexto del proyecto y estado actual
+- **Rendimium** es una aplicación full stack para organizar trabajos, jornadas y cobros, y consultar horas, ingresos y rendimiento.
+- El frontend vive en `frontend/`: React 19, TypeScript, Vite y React Router. El backend vive en `backend/`: Node.js, Express 5 y TypeScript. La persistencia es PostgreSQL mediante Prisma ORM v8 (release candidate); Supabase puede alojar esa base, pero el código se conecta mediante `DATABASE_URL`.
+- El frontend se despliega en Vercel y el backend en Render. Las rutas SPA de Vercel se resuelven con `frontend/vercel.json`; CORS del backend se configura con `FRONTEND_URL` y permite el origen local `http://localhost:5173`.
+- La rama de trabajo actual es `dev`. `main` corresponde a la rama estable/de entrega. No hacer `push` ni merge a `main` sin confirmación explícita.
+- A la fecha, la aplicación incluye autenticación y recuperación de contraseña; perfil; gestión de trabajos, jornadas y cobros; panel con resumen mensual; detalle individual del trabajo; administración de usuarios; modales de edición, creación y confirmación; y diseño responsive. Clientes, sección general de cobros y asistente IA aparecen como opciones futuras en la navegación, no como pantallas funcionales completas. Antes de asumir que una capacidad está terminada, comprobar el código actual.
+- La interfaz y los textos visibles están en español. La identidad visual usa navegación azul marino, acciones azules, superficies claras, bordes suaves y cards; respetar `frontend/src/App.css`, `frontend/src/index.css`, los componentes existentes y las imágenes de referencia aprobadas.
+- No se ha configurado un workflow de GitHub Actions en `.github/` actualmente. No afirmar que existe CI automatizado ni asumir cómo están configurados los deploy hooks de Vercel/Render; comprobar el panel del proveedor cuando importe.
+
+### Modelo funcional vigente
+- Un `User` posee muchos `Job`, `Workday` y `Payment`. Cada jornada y cada cobro pertenecen tanto al usuario como a un trabajo; las operaciones deben verificar ambas relaciones para evitar acceso cruzado entre cuentas.
+- Los cuatro tipos de trabajo son `EVENT`, `PROJECT`, `EMPLOYMENT` (etiqueta visible **Asalariado**) y `SERVICE` (etiqueta visible **Servicio**). No cambiar el enum de persistencia solo para cambiar el texto de UI.
+- Los estados del trabajo en la base (`ACTIVE`, `PAUSED`, `COMPLETED`, `ARCHIVED`) son distintos de las etiquetas operativas derivadas que se muestran en tablas/cards (por ejemplo, Pendiente/Completo). No confundirlos ni cambiar su significado sin revisar servicios, modelos y UI.
+- Los cobros usan `PENDING`, `PAID` o `CANCELLED`, y pueden tener medio `CASH` (Efectivo) o `TRANSFER` (Transferencia). El medio es opcional en datos existentes.
+- Las jornadas almacenan duración en minutos, pueden estar incompletas y descuentan `breakMinutes`. Si la salida es igual o anterior a la entrada, revisar el cálculo como cruce de medianoche. En el frontend se presenta el tiempo como horas y minutos, no como decimales.
+- Los ingresos concretos y las horas computables son la base de las métricas de rendimiento. Revisar `backend/src/utils/metrics.util.ts` y `frontend/src/utils/time.util.ts` antes de duplicar cálculos o formatos.
+- La cuenta propietaria protegida se identifica mediante `PROTECTED_ADMIN_EMAIL`: debe conservar rol ADMIN y no poder desactivarse ni degradarse. No copiar su valor real a documentación o código. La protección debe existir en backend/modelo de datos; no confiar solo en ocultar botones en el frontend.
+
+### Rutas y pantallas actuales
+- Frontend: `/login`, `/register`, `/forgot-password`, `/reset-password`, `/dashboard`, `/jobs`, `/jobs/:slug`, `/profile` y `/admin`.
+- `/dashboard` muestra bienvenida, resumen mensual y trabajos. `/jobs` muestra la lista filtrable de trabajos. La fila/card completa lleva al detalle individual.
+- Backend: routers montados en `/users`, `/jobs`, `/workdays` y `/payments`. Revisa `backend/index.ts` y los routers antes de añadir o modificar endpoints.
+- La navegación es compartida por `AppShell`; el enlace de Administración solo se ofrece a ADMIN, además de estar protegido por autorización del servidor. En móvil la barra pasa a encabezado superior y el menú se abre/cierra mediante el botón de la esquina superior derecha.
+- La administración lista usuarios y permite cambios de rol/estado, preservando la cuenta protegida y evitando que el usuario actual se desactive a sí mismo.
+
 ## 1. Arquitectura y estructura
 ### Backend (`backend/`) — 5 capas estrictas
 1. **Entrypoint (`index.ts`)**: Configuración del servidor, middlewares globales (`cors`, `express.json`) y montaje de routers. Sin lógica de negocio ni acceso a BD.
@@ -19,13 +44,28 @@ Organizado en `src/` con:
 ### Diseño responsive (frontend)
 - Conserva la identidad visual de Rendimium: azul marino para navegación, azul para acciones principales, fondos claros, tarjetas blancas, bordes suaves y jerarquía tipográfica consistente.
 - Sigue el enfoque desktop-first y los breakpoints compartidos de `frontend/src/App.css`: escritorio por encima de 980 px, vista compacta hasta 980 px, móvil hasta 720 px y móvil estrecho hasta 440 px. Si un componente necesita otro breakpoint, justifícalo por su contenido y mantenlo dentro de `App.css` salvo que exista una hoja propia para ese componente.
-- En escritorio, usa la barra lateral fija de 252 px; entre 721 y 980 px, reduce su ancho a 220 px; hasta 720 px, conviértela en una navegación superior con desplazamiento horizontal y elimina el margen lateral del contenido.
+- En escritorio, usa la barra lateral fija de 252 px; entre 721 y 980 px, reduce su ancho a 220 px; hasta 720 px, conviértela en una navegación superior con botón de menú a la derecha y elimina el margen lateral del contenido. El menú contraído debe poder desplegar todas las opciones sin recorte ni desplazamiento horizontal; cerrar al navegar.
 - Refluye las cuadrículas de dos columnas a una columna en pantallas compactas; en móvil, apila campos, acciones y encabezados cuando el ancho ya no permita leerlos cómodamente.
-- Prefiere `minmax(0, 1fr)`, anchos fluidos, `min()`, `max()` y `clamp()` frente a anchos rígidos. Evita desbordamiento horizontal de la página; para tablas anchas, conserva las columnas dentro de un contenedor con desplazamiento horizontal.
+- Prefiere `minmax(0, 1fr)`, anchos fluidos, `min()`, `max()` y `clamp()` frente a anchos rígidos. Evita desbordamiento horizontal. La tabla/lista de Administración debe reestructurarse para mantener visibles sus datos y acciones, no depender de scroll horizontal. Las listas deben compactarse y reorganizarse antes de ocultar información importante.
 - Mantén los formularios dentro del ancho de la pantalla, las tarjetas con padding adaptable y los botones cómodos para interacción táctil. Usa `overflow-wrap` para emails y nombres largos.
 - Conserva el orden semántico y la prioridad del contenido al cambiar de columnas a filas; no ocultes datos o acciones importantes solo por reducir el viewport.
+- En el resumen mensual, las cards deben pasar de 4 a 3, 2 o 1 por fila según el ancho real disponible; nunca superponer ni truncar el mes, las horas/minutos o los ingresos. El botón «Mostrar más» revela las filas restantes y «Mostrar menos» las colapsa.
+- Las cards/listado de trabajos deben conservar visibles tipo, estado, horas, ingresos y rendimiento sin solaparse. Refluye sus columnas/métricas según el ancho; no fuerces anchos que provoquen que una métrica tape otra.
 - Al añadir o modificar una pantalla, adapta sus clases a los tokens y componentes existentes (`auth-card`, `form-stack`, `form-field`, `form-input`, `surface-card`, `button`, `feedback`) antes de crear patrones nuevos.
 - Comprueba cada vista en anchuras representativas de 1440 px, 980 px, 720 px, 440 px y 320 px; corrige solapamientos, controles recortados y desplazamiento horizontal inesperado.
+
+### Estructura de Prisma v8
+- La definición de datos canónica de la aplicación está en `backend/src/prisma/contract.prisma`, configurada desde `backend/prisma.config.ts`.
+- `backend/src/prisma/db.ts` construye el cliente ORM desde `contract.json` y sus tipos en `contract.d.ts`. Si se modifica el contrato, seguir el flujo de Prisma v8 del repositorio y regenerar/actualizar los artefactos derivados que correspondan; no editar a mano un solo artefacto dejando contrato, tipos y runtime desincronizados.
+- Las migraciones del proyecto viven en `backend/migrations/`. Revisar snapshots y migraciones existentes antes de crear una nueva. Nunca aplicar cambios destructivos o ejecutar una migración contra una base remota sin autorización explícita.
+- La guía de comandos y particularidades de esta versión está en `backend/prisma-8.md`. No asumir que comandos de Prisma 5/6 (`prisma generate`, `migrate dev`, etc.) aplican aquí: comprobar la guía y scripts reales.
+- Las variables están documentadas por nombre en `backend/.env.example`; no leer, copiar, imprimir ni modificar secretos de `.env` al documentar o depurar.
+
+### Comprobaciones locales conocidas
+- Frontend: `cd frontend; npm run build` ejecuta TypeScript (`tsc -b`) y el build de Vite. `npm run lint` ejecuta ESLint.
+- Backend: `cd backend; npm start` arranca el servidor de desarrollo mediante `tsx index.ts`; `npm run contract:emit` emite el contrato Prisma según la configuración del proyecto; `npm run admin:protect` ejecuta el script para proteger la cuenta indicada por `PROTECTED_ADMIN_EMAIL`.
+- El script `backend` llamado `test` es actualmente un placeholder que falla con “no test specified”; no presentarlo como suite de pruebas existente ni ejecutarlo como validación útil.
+- No agregar ni ejecutar pruebas por defecto; hacerlo cuando el usuario lo solicite o cuando el flujo explícito de la tarea lo requiera. Para cambios de interfaz, el build permite detectar errores de tipos y compilación, pero no sustituye la revisión visual en tamaños responsive.
 
 ## 2. Principios de diseño, Clean Code y buenas prácticas
 - **DRY (Don't Repeat Yourself):**
@@ -65,4 +105,6 @@ Organizado en `src/` con:
 
 ## 6. Flujo de trabajo Git
 - Trabaja en `dev`.
+- Mantén los cambios agrupados por tarea y revisa `git status` antes de modificar archivos para preservar trabajo local sin confirmar. No descartes, restaures ni sobrescribas cambios ajenos al pedido.
+- Usa mensajes de commit claros cuando el usuario solicite commit. No hagas commits automáticamente.
 - No hagas `merge` a `main` ni `push` a remoto sin confirmación explícita.
