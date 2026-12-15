@@ -19,6 +19,7 @@ enum JobType {
   EVENT
   PROJECT
   EMPLOYMENT
+  SERVICE
 }
 
 // Estado de un cobro vinculado a un trabajo
@@ -26,6 +27,12 @@ enum PaymentStatus {
   PENDING
   PAID
   CANCELLED
+}
+
+// Forma de pago del cobro
+enum PaymentMethod {
+  CASH
+  TRANSFER
 }
 
 // Tabla de usuarios
@@ -104,6 +111,7 @@ model Payment {
   jobId        String                                             // Trabajo asociado al cobro
   amount       Decimal?                                           // Importe del cobro (opcional si aún no está definido)
   status       PaymentStatus @default(PENDING)                    // Estado del cobro (pendiente, cobrado, anulado)
+  method       PaymentMethod?                                     // Forma de pago (efectivo o transferencia)
   isIncomplete Boolean       @default(false)                      // Marca si falta importe o datos clave para el cómputo
   dueDate      DateTime?                                          // Fecha prevista de cobro
   paidAt       DateTime?                                          // Fecha efectiva de cobro

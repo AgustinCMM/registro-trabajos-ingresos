@@ -7,6 +7,7 @@ export interface CreatePaymentData {
   jobId: string;
   amount?: string | number | null;
   status?: "PENDING" | "PAID" | "CANCELLED";
+  method?: "CASH" | "TRANSFER" | null;
   isIncomplete: boolean;
   dueDate?: Date | null;
   paidAt?: Date | null;
@@ -16,6 +17,7 @@ export interface CreatePaymentData {
 export interface UpdatePaymentData {
   amount?: string | number | null;
   status?: "PENDING" | "PAID" | "CANCELLED";
+  method?: "CASH" | "TRANSFER" | null;
   isIncomplete?: boolean;
   dueDate?: Date | null;
   paidAt?: Date | null;
@@ -50,6 +52,7 @@ export async function createPaymentRecord(data: CreatePaymentData) {
     jobId: data.jobId,
     amount: normalizeAmountField(data.amount) ?? null,
     status: data.status ?? "PENDING",
+    method: data.method ?? null,
     isIncomplete: data.isIncomplete,
     dueDate: data.dueDate ?? null,
     paidAt: data.paidAt ?? null,
@@ -67,6 +70,7 @@ export async function updatePaymentRecord(id: string, userId: string, data: Upda
   const payload: Record<string, unknown> = {};
   if (data.amount !== undefined) payload.amount = normalizeAmountField(data.amount);
   if (data.status !== undefined) payload.status = data.status;
+  if (data.method !== undefined) payload.method = data.method;
   if (data.isIncomplete !== undefined) payload.isIncomplete = data.isIncomplete;
   if (data.dueDate !== undefined) payload.dueDate = data.dueDate;
   if (data.paidAt !== undefined) payload.paidAt = data.paidAt;

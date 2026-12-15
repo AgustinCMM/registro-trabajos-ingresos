@@ -60,6 +60,23 @@
               {
                 "name": "EMPLOYMENT",
                 "value": "EMPLOYMENT"
+              },
+              {
+                "name": "SERVICE",
+                "value": "SERVICE"
+              }
+            ]
+          },
+          "PaymentMethod": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "CASH",
+                "value": "CASH"
+              },
+              {
+                "name": "TRANSFER",
+                "value": "TRANSFER"
               }
             ]
           },
@@ -341,6 +358,19 @@
                   "kind": "scalar"
                 }
               },
+              "method": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "PaymentMethod",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "notes": {
                 "nullable": true,
                 "type": {
@@ -442,6 +472,9 @@
                 },
                 "jobId": {
                   "column": "jobId"
+                },
+                "method": {
+                  "column": "method"
                 },
                 "notes": {
                   "column": "notes"
@@ -871,8 +904,8 @@
                   "prefix": "Job_status_check"
                 },
                 {
-                  "expression": "\"type\" IN ('EVENT', 'PROJECT', 'EMPLOYMENT')",
-                  "name": "Job_type_check_64787b4f",
+                  "expression": "\"type\" IN ('EVENT', 'PROJECT', 'EMPLOYMENT', 'SERVICE')",
+                  "name": "Job_type_check_89d7ff0c",
                   "prefix": "Job_type_check"
                 }
               ],
@@ -1032,6 +1065,11 @@
             "Payment": {
               "checks": [
                 {
+                  "expression": "\"method\" IN ('CASH', 'TRANSFER')",
+                  "name": "Payment_method_check_5587eb50",
+                  "prefix": "Payment_method_check"
+                },
+                {
                   "expression": "\"status\" IN ('PENDING', 'PAID', 'CANCELLED')",
                   "name": "Payment_status_check_ffce4837",
                   "prefix": "Payment_status_check"
@@ -1081,6 +1119,17 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "method": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "PaymentMethod",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 },
                 "notes": {
                   "codecId": "pg/text@1",
@@ -1535,7 +1584,15 @@
               "values": [
                 "EVENT",
                 "PROJECT",
-                "EMPLOYMENT"
+                "EMPLOYMENT",
+                "SERVICE"
+              ]
+            },
+            "PaymentMethod": {
+              "kind": "valueSet",
+              "values": [
+                "CASH",
+                "TRANSFER"
               ]
             },
             "PaymentStatus": {
@@ -1559,7 +1616,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "215f31257916253f90d1f886861b018e62b5fa015c9add373b40610b31130766"
+    "storageHash": "563457a85b878ee07b0e876c34ec533ec78ef540503793a9055d7106247f2f1b"
   },
   "execution": {
     "executionHash": "e3b6f85f1ebfac2eba8e1e8d2c2db192020813f9f46c81fc825773aa0f04d08a",

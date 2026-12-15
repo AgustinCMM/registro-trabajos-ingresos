@@ -1,373 +1,189 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ConfirmationModal } from './ConfirmationModal';
+import { JobFormModal } from './JobFormModal';
 import { PaymentsSection } from './PaymentsSection';
-import { QuickAddModal, type QuickAddTab } from './QuickAddModal';
+import { PaymentFormModal } from './PaymentFormModal';
+import { WorkdayFormModal } from './WorkdayFormModal';
 import { WorkdaysSection } from './WorkdaysSection';
+import { UiIcon } from './UiIcon';
 import {
   deleteJobService,
+  getJobsService,
   getJobByIdService,
   updateJobService,
 } from '../services/job.service';
 import type { JobItem, JobType } from '../types/rendimium.types';
 
-function formatCurrency(val: number | null): string {
-  if (val === null) return '—';
-  return `${val.toFixed(2).replace('.', ',')} €`;
+function formatCurrency(value: number | string | null): string {
+  if (value === null || value === '') return '—';
+  return `${Number(value).toFixed(2).replace('.', ',')} €`;
+}
+
+function getJobTypeLabel(type: JobType): string {
+  if (type === 'EMPLOYMENT') return 'Asalariado';
+  if (type === 'EVENT') return 'Evento';
+  if (type === 'SERVICE') return 'Servicio';
+  return 'Proyecto';
 }
 
 export function JobDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-
   const [job, setJob] = useState<JobItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState<JobType>('PROJECT');
-  const [clientName, setClientName] = useState('');
-  const [hourlyRate, setHourlyRate] = useState('');
-  const [expectedIncome, setExpectedIncome] = useState('');
-  const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
-  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
-  const [quickAddTab, setQuickAddTab] = useState<QuickAddTab>('workday');
-
-  const modalJobs = useMemo(() => (job ? [job] : []), [job]);
+  const [isJobModalOpen, setIsJobModalOpen] = useState(false);
+  const [isWorkdayModalOpen, setIsWorkdayModalOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const loadJob = useCallback(async () => {
-    if (!id) return;
+    if (!slug) return;
     try {
-      setLoading(true);
       setError(null);
-      const data = await getJobByIdService(id);
-      setJob(data);
-      setTitle(data.title);
-      setType(data.type);
-      setClientName(data.clientName ?? '');
-      setHourlyRate(
-        data.hourlyRate !== null && data.hourlyRate !== ''
-          ? String(data.hourlyRate)
-          : ''
-      );
-      setExpectedIncome(
-        data.expectedIncome !== null && data.expectedIncome !== ''
-          ? String(data.expectedIncome)
-          : ''
-      );
-      setNotes(data.notes ?? '');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al cargar el trabajo');
+      setJob(await getJobByIdService(slug));
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Error al cargar el trabajo.');
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [slug]);
 
   useEffect(() => {
     void loadJob();
   }, [loadJob]);
 
-  async function handleSaveJob(e: React.SyntheticEvent<HTMLFormElement>) {
-    if (!id) return;
-    e.preventDefault();
-    try {
-      setSaving(true);
-      setError(null);
-      await updateJobService(id, {
-        title: title.trim(),
-        type,
-        clientName: clientName.trim() || null,
-        hourlyRate: hourlyRate.trim() === '' ? null : Number(hourlyRate),
-        expectedIncome:
-          expectedIncome.trim() === '' ? null : Number(expectedIncome),
-        notes: notes.trim() || null,
-      });
-      await loadJob();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al guardar cambios');
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function handleToggleStatus() {
-    if (!id) return;
+    if (!job) return;
+    setSaving(true);
     try {
-      setSaving(true);
-      setError(null);
-      await updateJobService(id, {
-        status: job?.status === 'COMPLETED' ? 'ACTIVE' : 'COMPLETED',
-      });
+      await updateJobService(job.id, { status: job.status === 'COMPLETED' ? 'ACTIVE' : 'COMPLETED' });
       await loadJob();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al actualizar estado');
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : 'Error al actualizar el estado.');
     } finally {
       setSaving(false);
     }
   }
 
   async function handleDeleteJob() {
-    if (!id) return;
-    const confirmed = window.confirm(
-      `¿Eliminar «${job?.title ?? 'este trabajo'}»? Se borrarán también sus jornadas y cobros asociados.`
-    );
-    if (!confirmed) return;
-
+    if (!job) return;
+    setSaving(true);
     try {
-      setError(null);
-      await deleteJobService(id);
-      navigate('/dashboard#trabajos');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al eliminar el trabajo');
+      await deleteJobService(job.id);
+      navigate('/jobs');
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Error al eliminar el trabajo.');
+      setIsDeleteModalOpen(false);
+    } finally {
+      setSaving(false);
     }
   }
 
-  if (loading) {
-    return (
-      <div className="surface-card loading-state" role="status">
-        Cargando trabajo…
-      </div>
-    );
+  async function refreshAfterJobSave(savedJob: JobItem) {
+    const jobs = await getJobsService();
+    const latestJob = jobs.find((item) => item.id === savedJob.id) ?? savedJob;
+    setJob(latestJob);
+    setIsJobModalOpen(false);
+    navigate(latestJob.detailPath, { replace: true });
   }
+
+  if (loading) return <div className="surface-card loading-state" role="status">Cargando trabajo…</div>;
 
   if (!job) {
     return (
       <section className="surface-card section-card">
-        <p className="error-text" role="alert">
-          {error ?? 'Trabajo no encontrado'}
-        </p>
-        <Link className="btn-secondary" to="/dashboard">
-          Volver al panel
-        </Link>
+        <p className="error-text" role="alert">{error ?? 'Trabajo no encontrado.'}</p>
+        <Link className="btn-secondary" to="/jobs">← Trabajos</Link>
       </section>
     );
   }
 
+  const hasAgreedAmounts = job.expectedIncome !== null || job.hourlyRate !== null;
+
   return (
     <>
-      <header className="detail-header">
-        <div>
-          <Link className="breadcrumb-link" to="/dashboard#trabajos">
-            ← Trabajos / {job.title}
-          </Link>
+      <header className="detail-header detail-header-corrected">
+        <div className="detail-heading-main">
+          <Link className="breadcrumb-link" to="/jobs">← Trabajos</Link>
           <h2 className="page-title">{job.title}</h2>
-          <div className="detail-badges">
-            <span className="status-badge status-type">
-              {job.type === 'EVENT' ? 'Evento' : job.type === 'EMPLOYMENT' ? 'Empleo' : 'Proyecto'}
-            </span>
-            <span
-              className={`status-badge ${
-                job.status === 'COMPLETED' ? 'status-complete' : 'status-pending'
-              }`}
-            >
+          <div className="detail-meta-line">
+            <span className={`status-badge job-type-pill job-type-${job.type.toLowerCase()}`}>{getJobTypeLabel(job.type)}</span>
+            <span className={`status-badge ${job.status === 'COMPLETED' ? 'status-complete' : 'status-pending'}`}>
               {job.status === 'COMPLETED' ? 'Completo' : 'Pendiente'}
             </span>
+            <button
+              type="button"
+              className="button button-status-toggle"
+              role="switch"
+              aria-checked={job.status === 'COMPLETED'}
+              onClick={() => void handleToggleStatus()}
+              disabled={saving}
+            >
+              {job.status === 'COMPLETED' ? '◉  Marcar como pendiente' : '◉  Marcar como completo'}
+            </button>
           </div>
         </div>
-
         <div className="detail-actions">
-          <button
-            type="button"
-            className={`button ${job.status === 'COMPLETED' ? 'button-secondary' : 'button-primary'}`}
-            onClick={() => void handleToggleStatus()}
-            disabled={saving}
-            role="switch"
-            aria-checked={job.status === 'COMPLETED'}
-          >
-            {job.status === 'COMPLETED' ? 'Marcar como pendiente' : 'Marcar como completo'}
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => document.getElementById('editar-trabajo')?.scrollIntoView({ behavior: 'smooth' })}
-          >
-            Editar
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => {
-              setQuickAddTab('workday');
-              setIsQuickAddOpen(true);
-            }}
-          >
-            + Jornada
-          </button>
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={() => {
-              setQuickAddTab('payment');
-              setIsQuickAddOpen(true);
-            }}
-          >
-            + Cobro
-          </button>
-          <button
-            type="button"
-            className="button button-danger"
-            onClick={() => void handleDeleteJob()}
-            disabled={saving}
-          >
-            Eliminar
-          </button>
+          <button type="button" className="button button-secondary" onClick={() => setIsJobModalOpen(true)}><UiIcon name="edit" /> Editar</button>
+          <button type="button" className="button button-secondary" onClick={() => setIsWorkdayModalOpen(true)}>＋ Jornada</button>
+          <button type="button" className="button button-primary" onClick={() => setIsPaymentModalOpen(true)}>＋ Cobro</button>
         </div>
       </header>
 
-      {error && (
-        <p className="error-text" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <p className="error-text" role="alert">{error}</p>}
 
       <section className="kpi-grid" aria-label="Métricas principales">
         <article className="surface-card kpi-card">
-          <span className="kpi-label">Horas dedicadas</span>
-          <strong className="kpi-value">
-            {Number(job.metrics.workedHours.toFixed(2))
-              .toString()
-              .replace('.', ',')}{' '}
-            h
-          </strong>
-          <span className="kpi-sub">
-            {job.workdays.length}{' '}
-            {job.workdays.length === 1 ? 'jornada registrada' : 'jornadas registradas'}
-          </span>
+          <span className="kpi-label"><UiIcon name="clock" /> Horas totales</span>
+          <strong className="kpi-value">{Number(job.metrics.workedHours.toFixed(2)).toString().replace('.', ',')} h</strong>
+          <span className="kpi-sub">{job.workdays.length} {job.workdays.length === 1 ? 'jornada registrada' : 'jornadas registradas'}</span>
         </article>
-
         <article className="surface-card kpi-card">
-          <span className="kpi-label">Cobrado</span>
-          <strong className="kpi-value">
-            {formatCurrency(job.metrics.concreteIncome)}
-          </strong>
+          <span className="kpi-label"><UiIcon name="euro" /> Cobrado total</span>
+          <strong className="kpi-value">{formatCurrency(job.metrics.concreteIncome)}</strong>
           <span className="kpi-sub">Ingresos concretos consolidados</span>
         </article>
-
         <article className="surface-card kpi-card kpi-card-highlight">
-          <span className="kpi-label">Rendimiento por hora</span>
-          <strong className="kpi-value">
-            {job.metrics.hourlyYield !== null
-              ? `${job.metrics.hourlyYield.toFixed(2).replace('.', ',')} €/h`
-              : '—'}
-          </strong>
+          <span className="kpi-label"><UiIcon name="bolt" /> Rendimiento por hora</span>
+          <strong className="kpi-value">{job.metrics.hourlyYield !== null ? `${job.metrics.hourlyYield.toFixed(2).replace('.', ',')} €/h` : '—'}</strong>
           <span className="kpi-sub">Basado en cobros recibidos y horas cerradas</span>
         </article>
-
-        <article className="surface-card kpi-card">
-          <span className="kpi-label">Acordado (estimado)</span>
-          <strong className="kpi-value">
-            {formatCurrency(job.secondaryMetrics.expectedIncome)}
-          </strong>
-          <span className="kpi-sub">
-            Pendiente: {formatCurrency(job.secondaryMetrics.pendingPaymentsAmount)} ·
-            Restante: {formatCurrency(job.secondaryMetrics.remainingExpectedIncome)}
-          </span>
-        </article>
       </section>
+
+      {hasAgreedAmounts && (
+        <section className="job-agreement-summary" aria-label="Importes acordados o estimados">
+          {job.expectedIncome !== null && <span>Acordado (estimado): <strong>{formatCurrency(job.expectedIncome)}</strong></span>}
+          {job.expectedIncome !== null && <span className="agreement-separator" aria-hidden="true">·</span>}
+          {job.expectedIncome !== null && <span>Pendiente: <strong>{formatCurrency(job.secondaryMetrics.pendingPaymentsAmount)}</strong></span>}
+          {job.expectedIncome !== null && <span className="agreement-separator" aria-hidden="true">·</span>}
+          {job.expectedIncome !== null && <span>Restante: <strong>{formatCurrency(job.secondaryMetrics.remainingExpectedIncome)}</strong></span>}
+          {job.hourlyRate !== null && <span>Tarifa acordada (estimada): <strong>{formatCurrency(job.hourlyRate)}/h</strong></span>}
+        </section>
+      )}
 
       <div className="detail-two-col">
-        <WorkdaysSection
-          workdays={job.workdays}
-          onUpdated={loadJob}
-        />
-        <PaymentsSection
-          payments={job.payments}
-          onUpdated={loadJob}
-        />
+        <WorkdaysSection workdays={job.workdays} jobId={job.id} onAdd={() => setIsWorkdayModalOpen(true)} onUpdated={loadJob} />
+        <PaymentsSection payments={job.payments} jobId={job.id} onAdd={() => setIsPaymentModalOpen(true)} onUpdated={loadJob} />
       </div>
 
-      <section id="editar-trabajo" className="surface-card section-card">
-        <h3 className="section-title">Editar trabajo y notas</h3>
-        <form className="edit-job-form" onSubmit={handleSaveJob}>
-          <label className="field-group">
-            <span>Título</span>
-            <input
-              type="text"
-              className="input-control"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </label>
-
-          <label className="field-group">
-            <span>Tipo de trabajo</span>
-            <select
-              className="input-control"
-              value={type}
-              onChange={(e) => setType(e.target.value as JobType)}
-            >
-              <option value="EVENT">Evento</option>
-              <option value="PROJECT">Proyecto</option>
-              <option value="EMPLOYMENT">Empleo</option>
-            </select>
-          </label>
-
-          <label className="field-group">
-            <span>Cliente</span>
-            <input
-              type="text"
-              className="input-control"
-              value={clientName}
-              onChange={(e) => setClientName(e.target.value)}
-            />
-          </label>
-
-          <label className="field-group">
-            <span>Tarifa por hora (€)</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              className="input-control"
-              value={hourlyRate}
-              onChange={(e) => setHourlyRate(e.target.value)}
-            />
-          </label>
-
-          <label className="field-group">
-            <span>Ingreso acordado / esperado (€, secundario)</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              className="input-control"
-              value={expectedIncome}
-              onChange={(e) => setExpectedIncome(e.target.value)}
-            />
-          </label>
-
-          <label className="field-group field-span-2">
-            <span>Notas</span>
-            <textarea
-              className="input-control"
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </label>
-
-          <div className="field-span-2">
-            <button type="submit" className="btn-primary" disabled={saving}>
-              {saving ? 'Guardando…' : 'Guardar cambios'}
-            </button>
-          </div>
-        </form>
+      <section className="job-delete-zone" aria-label="Zona de eliminación">
+        <p>Eliminar este trabajo también eliminará sus jornadas y cobros asociados.</p>
+        <button type="button" className="button button-danger" onClick={() => setIsDeleteModalOpen(true)}>Eliminar trabajo</button>
       </section>
 
-      <QuickAddModal
-        isOpen={isQuickAddOpen}
-        onClose={() => setIsQuickAddOpen(false)}
-        jobs={modalJobs}
-        defaultTab={quickAddTab}
-        defaultJobId={job.id}
-        onSuccess={async (createdJob) => {
-          if (createdJob) {
-            navigate(`/jobs/${createdJob.id}`);
-            return;
-          }
-          await loadJob();
-        }}
+      <JobFormModal isOpen={isJobModalOpen} job={job} onClose={() => setIsJobModalOpen(false)} onSaved={refreshAfterJobSave} />
+      <WorkdayFormModal isOpen={isWorkdayModalOpen} jobId={job.id} onClose={() => setIsWorkdayModalOpen(false)} onSaved={loadJob} />
+      <PaymentFormModal isOpen={isPaymentModalOpen} jobId={job.id} onClose={() => setIsPaymentModalOpen(false)} onSaved={loadJob} />
+      <ConfirmationModal
+        isOpen={isDeleteModalOpen}
+        title="Eliminar trabajo"
+        message={`¿Querés eliminar «${job.title}»? También se borrarán sus jornadas y cobros asociados. Esta acción no se puede deshacer.`}
+        isBusy={saving}
+        onCancel={() => setIsDeleteModalOpen(false)}
+        onConfirm={() => void handleDeleteJob()}
       />
     </>
   );

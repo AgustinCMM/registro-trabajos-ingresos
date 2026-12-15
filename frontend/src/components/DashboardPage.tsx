@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { getJobsService } from '../services/job.service';
-import { QuickAddModal } from './QuickAddModal';
+import { JobFormModal } from './JobFormModal';
 import { getCurrentUserRequest, logoutRequest } from '../services/user.service';
 import type { JobItem, JobType } from '../types/rendimium.types';
 import type { User } from '../types/auth.types';
@@ -52,19 +52,21 @@ function formatYieldLabel(hourlyYield: number | null): string {
 
 function formatJobType(type: JobType): string {
   if (type === 'EVENT') return 'Evento';
-  if (type === 'EMPLOYMENT') return 'Empleo';
+  if (type === 'EMPLOYMENT') return 'Asalariado';
+  if (type === 'SERVICE') return 'Servicio';
   return 'Proyecto';
 }
 
-function formatBillingType(job: JobItem): string {
-  if (job.hourlyRate !== null && Number(job.hourlyRate) > 0) return 'Por horas';
-  if (job.expectedIncome !== null && Number(job.expectedIncome) > 0) return 'Precio cerrado';
-  return 'Por definir';
+function getJobTypeClass(type: JobType): string {
+  return `job-type-${type.toLowerCase()}`;
 }
 
-export function DashboardPage() {
+interface DashboardPageProps {
+  jobsOnly?: boolean;
+}
+
+export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
   const navigate = useNavigate();
-  const location = useLocation();
   const [user, setUser] = useState<User | null>(null);
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,6 +76,21 @@ export function DashboardPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COMPLETE'>('ALL');
   const [typeFilter, setTypeFilter] = useState<'ALL' | JobType>('ALL');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [showAllMonths, setShowAllMonths] = useState(false);
+  const [monthsPerRow, setMonthsPerRow] = useState(() => {
+    if (typeof window === 'undefined') return 4;
+    if (window.innerWidth <= 440) return 1;
+    if (window.innerWidth <= 980) return 2;
+    return 4;
+  });
+
+  useEffect(() => {
+    const updateMonthsPerRow = () => {
+      setMonthsPerRow(window.innerWidth <= 440 ? 1 : window.innerWidth <= 980 ? 2 : 4);
+    };
+    window.addEventListener('resize', updateMonthsPerRow);
+    return () => window.removeEventListener('resize', updateMonthsPerRow);
+  }, []);
 
   async function loadDashboardData() {
     try {
@@ -101,11 +118,6 @@ export function DashboardPage() {
     void loadDashboardData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate]);
-
-  useEffect(() => {
-    if (location.hash !== '#trabajos' || loading) return;
-    document.getElementById('trabajos')?.scrollIntoView({ behavior: 'smooth' });
-  }, [location.hash, loading]);
 
   const monthlySummary = useMemo<MonthlySummaryBucket[]>(() => {
     const buckets = new Map<string, MonthlySummaryBucket>();
@@ -193,14 +205,14 @@ export function DashboardPage() {
   }, [jobs, searchQuery, statusFilter, typeFilter]);
 
   async function handleQuickAddSuccess(createdJob?: JobItem) {
-    if (createdJob) {
-      navigate(`/jobs/${createdJob.id}`);
-      return;
-    }
     try {
       setError(null);
       const updatedJobs = await getJobsService();
       setJobs(updatedJobs);
+      if (createdJob) {
+        const createdItem = updatedJobs.find((job) => job.id === createdJob.id);
+        navigate(createdItem?.detailPath ?? createdJob.detailPath);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudieron actualizar los trabajos');
     }
@@ -209,203 +221,213 @@ export function DashboardPage() {
   if (loading) {
     return (
       <div className="surface-card loading-state" role="status">
-        Cargando tu panel…
+        {jobsOnly ? 'Cargando trabajos…' : 'Cargando tu panel…'}
       </div>
     );
   }
 
   return (
     <>
-      <section className="welcome-panel" aria-labelledby="dashboard-welcome-title">
-        <div className="welcome-content">
-          <p className="page-eyebrow">Tu espacio de trabajo</p>
-          <h2 className="page-title" id="dashboard-welcome-title">
-            Hola, {user?.name || 'Usuario'}
-          </h2>
-          <p className="page-description">
-            Bienvenido a Rendimium. Desde aquí podrás organizar tu actividad y consultar su rendimiento.
-          </p>
-        </div>
-      </section>
+      {!jobsOnly && (
+        <>
+          <section className="welcome-panel" aria-labelledby="dashboard-welcome-title">
+            <div className="welcome-content">
+              <p className="page-eyebrow">Tu espacio de trabajo</p>
+              <h2 className="page-title" id="dashboard-welcome-title">
+                Hola, {user?.name || 'Usuario'}
+              </h2>
+              <p className="page-description">
+                Bienvenido a Rendimium. Desde aquí podrás organizar tu actividad y consultar su rendimiento.
+              </p>
+            </div>
+          </section>
 
-      {error && (
+          {error && (
+            <p className="error-text" role="alert">
+              {error}
+            </p>
+          )}
+
+          <section className="surface-card section-card" aria-label="Resumen por mes">
+            <div className="section-heading">
+              <div>
+                <h3 className="section-title">Resumen por mes</h3>
+                <p className="section-caption">
+                  {monthlySummary.length === 1
+                    ? '1 mes con actividad'
+                    : `${monthlySummary.length} meses con actividad`}
+                </p>
+              </div>
+            </div>
+
+            {monthlySummary.length === 0 ? (
+              <p className="section-caption">
+                Todavía no hay jornadas o cobros concretos asignados a un mes.
+              </p>
+            ) : (
+              <>
+                <div className="month-summary-grid">
+                  {(showAllMonths ? monthlySummary : monthlySummary.slice(0, monthsPerRow)).map((month) => (
+                    <article key={month.key} className="month-summary-card">
+                      <div className="month-summary-header">
+                        <strong>{month.label}</strong>
+                        <span className="month-workdays-pill">
+                          {month.workdaysCount}{' '}
+                          {month.workdaysCount === 1 ? 'jornada' : 'jornadas'}
+                        </span>
+                      </div>
+
+                      <div className="month-summary-primary">
+                        <div>
+                          <span>Horas</span>
+                          <strong>{formatHoursLabel(month.hours)}</strong>
+                        </div>
+                        <div>
+                          <span>Ingresos</span>
+                          <strong>{formatCurrencyLabel(month.concreteIncome)}</strong>
+                        </div>
+                      </div>
+
+                      <div className="month-summary-yield">
+                        <span>Rendimiento</span>
+                        <strong>{formatYieldLabel(month.hourlyYield)}</strong>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                {monthlySummary.length > monthsPerRow && (
+                  <button
+                    type="button"
+                    className="month-summary-more"
+                    onClick={() => setShowAllMonths((showing) => !showing)}
+                  >
+                    {showAllMonths ? 'Mostrar menos' : 'Mostrar más'}
+                    <span aria-hidden="true">{showAllMonths ? '⌃' : '⌄'}</span>
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+        </>
+      )}
+
+      {jobsOnly && error && (
         <p className="error-text" role="alert">
           {error}
         </p>
       )}
 
-      <section className="surface-card section-card" aria-label="Resumen por mes">
-        <div className="section-heading">
+      <section id="trabajos" className="surface-card section-card jobs-section" aria-label="Trabajos">
+        <div className="jobs-section-heading">
           <div>
-            <h3 className="section-title">Resumen por mes</h3>
-            <p className="section-caption">
-              {monthlySummary.length === 1
-                ? '1 mes con actividad'
-                : `${monthlySummary.length} meses con actividad`}
-            </p>
-          </div>
-        </div>
-
-        {monthlySummary.length === 0 ? (
-          <p className="section-caption">
-            Todavía no hay jornadas o cobros concretos asignados a un mes.
-          </p>
-        ) : (
-          <div className="month-summary-grid">
-            {monthlySummary.map((month) => {
-              return (
-                <article
-                  key={month.key}
-                  className="month-summary-card"
-                >
-                  <div className="month-summary-header">
-                    <strong>{month.label}</strong>
-                    <span className="month-workdays-pill">
-                      {month.workdaysCount}{' '}
-                      {month.workdaysCount === 1 ? 'jornada' : 'jornadas'}
-                    </span>
-                  </div>
-
-                  <dl className="month-summary-metrics">
-                    <div>
-                      <dt>Horas</dt>
-                      <dd>{formatHoursLabel(month.hours)}</dd>
-                    </div>
-                    <div>
-                      <dt>Ingresos</dt>
-                      <dd>{formatCurrencyLabel(month.concreteIncome)}</dd>
-                    </div>
-                    <div>
-                      <dt>Rendimiento</dt>
-                      <dd className="month-yield-value">
-                        {formatYieldLabel(month.hourlyYield)}
-                      </dd>
-                    </div>
-                  </dl>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section id="trabajos" className="surface-card section-card" aria-label="Trabajos">
-        <div className="section-heading">
-          <div>
-            <h3 className="section-title">Trabajos</h3>
+            <h2 className="section-title">Trabajos</h2>
             <p className="section-caption">
               {filteredJobs.length}{' '}
-              {filteredJobs.length === 1
-                ? 'trabajo registrado'
-                : 'trabajos registrados'}
+              {filteredJobs.length === 1 ? 'trabajo registrado' : 'trabajos registrados'}
             </p>
           </div>
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={() => setIsQuickAddOpen(true)}
+          >
+            + Añadir trabajo
+          </button>
+        </div>
 
-          <div className="jobs-toolbar-filters">
-            <label className="jobs-filter">
-              <span>Tipo</span>
-              <select
-                className="input-control"
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value as 'ALL' | JobType)}
-                aria-label="Filtrar por tipo"
-              >
-                <option value="ALL">Todos</option>
-                <option value="EVENT">Eventos</option>
-                <option value="PROJECT">Proyectos</option>
-                <option value="EMPLOYMENT">Empleos</option>
-              </select>
-            </label>
-            <label className="jobs-filter">
-              <span>Estado</span>
-              <select
-                className="input-control"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'PENDING' | 'COMPLETE')}
-                aria-label="Filtrar por estado"
-              >
-                <option value="ALL">Todos</option>
-                <option value="PENDING">Pendiente</option>
-                <option value="COMPLETE">Completo</option>
-              </select>
-            </label>
-            <input
-              type="search"
+        <div className="jobs-toolbar-filters">
+          <label className="jobs-filter jobs-type-filter">
+            <span>Tipo:</span>
+            <select
               className="input-control"
-              placeholder="Buscar por nombre..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Buscar trabajos"
-            />
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => setIsQuickAddOpen(true)}
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as 'ALL' | JobType)}
+              aria-label="Filtrar por tipo"
             >
-              + Añadir trabajo
-            </button>
-          </div>
+              <option value="ALL">Todos</option>
+              <option value="EMPLOYMENT">Asalariados</option>
+              <option value="PROJECT">Proyectos</option>
+              <option value="EVENT">Eventos</option>
+              <option value="SERVICE">Servicios</option>
+            </select>
+          </label>
+          <label className="jobs-filter jobs-status-filter">
+            <span>Estado:</span>
+            <select
+              className="input-control"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'PENDING' | 'COMPLETE')}
+              aria-label="Filtrar por estado"
+            >
+              <option value="ALL">Todos</option>
+              <option value="PENDING">Pendiente</option>
+              <option value="COMPLETE">Completo</option>
+            </select>
+          </label>
+          <input
+            type="search"
+            className="input-control jobs-search"
+            placeholder="Buscar por nombre..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Buscar trabajos por nombre"
+          />
         </div>
 
         {filteredJobs.length === 0 ? (
-          <p className="section-caption">
+          <p className="section-caption jobs-empty">
             No hay trabajos que coincidan con el filtro actual.
           </p>
         ) : (
-          <div className="table-responsive">
-            <table className="jobs-table">
-              <thead>
-                <tr>
-                  <th>Trabajo</th>
-                  <th>Tipo</th>
-                  <th>Cobro</th>
-                  <th>Estado</th>
-                  <th>Horas</th>
-                  <th>Ingresos</th>
-                  <th>Rendimiento por hora</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredJobs.map((job) => (
-                  <tr key={job.id}>
-                    <td>
-                      <Link className="job-row-link" to={`/jobs/${job.id}`}>
-                        {job.title}
-                      </Link>
-                      <span className="job-row-client">{job.clientName || 'Sin cliente'}</span>
-                    </td>
-                    <td>{formatJobType(job.type)}</td>
-                    <td>{formatBillingType(job)}</td>
-                    <td>
-                      <span
-                        className={`status-badge ${
-                          job.status === 'COMPLETED' ? 'status-complete' : 'status-pending'
-                        }`}
-                      >
-                        {job.status === 'COMPLETED' ? 'Completo' : 'Pendiente'}
-                      </span>
-                    </td>
-                    <td>{formatHoursLabel(job.metrics.workedHours)}</td>
-                    <td>
-                      {job.metrics.concreteIncome > 0
-                        ? formatCurrencyLabel(job.metrics.concreteIncome)
-                        : '—'}
-                    </td>
-                    <td>{formatYieldLabel(job.metrics.hourlyYield)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="jobs-card-list">
+            {filteredJobs.map((job) => (
+              <article
+                key={job.id}
+                className="job-overview-card"
+                role="link"
+                tabIndex={0}
+                aria-label={`Abrir trabajo ${job.title}`}
+                onClick={() => navigate(job.detailPath)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    navigate(job.detailPath);
+                  }
+                }}
+              >
+                <div className="job-overview-main">
+                  <div className="job-overview-title">
+                    <strong>{job.title}</strong>
+                    <span>{job.clientName || 'Sin cliente'}</span>
+                  </div>
+                  <span className={`job-type-pill ${getJobTypeClass(job.type)}`}>{formatJobType(job.type)}</span>
+                  <span className={`status-badge ${job.status === 'COMPLETED' ? 'status-complete' : 'status-pending'}`}>
+                    {job.status === 'COMPLETED' ? 'Completo' : 'Pendiente'}
+                  </span>
+                  <div className="job-overview-metric">
+                    <span>Horas</span>
+                    <strong>{formatHoursLabel(job.metrics.workedHours)}</strong>
+                  </div>
+                  <div className="job-overview-metric">
+                    <span>Ingresos</span>
+                    <strong>{job.metrics.concreteIncome > 0 ? formatCurrencyLabel(job.metrics.concreteIncome) : '—'}</strong>
+                  </div>
+                </div>
+                <div className="job-card-yield">
+                  <span>Rendimiento</span>
+                  <strong>{formatYieldLabel(job.metrics.hourlyYield)}</strong>
+                  <span className="jobs-row-arrow" aria-hidden="true">›</span>
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </section>
 
-      <QuickAddModal
+      <JobFormModal
         isOpen={isQuickAddOpen}
         onClose={() => setIsQuickAddOpen(false)}
-        jobs={jobs}
-        defaultTab="job"
-        onSuccess={handleQuickAddSuccess}
+        onSaved={handleQuickAddSuccess}
       />
     </>
   );

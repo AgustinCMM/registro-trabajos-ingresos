@@ -19,7 +19,7 @@ import {
 
 export interface CreateJobInput {
   title: string;
-  type?: "EVENT" | "PROJECT" | "EMPLOYMENT";
+  type?: "EVENT" | "PROJECT" | "EMPLOYMENT" | "SERVICE";
   clientName?: string | null;
   hourlyRate?: number | null;
   expectedIncome?: number | null;
@@ -29,7 +29,7 @@ export interface CreateJobInput {
 
 export interface UpdateJobInput {
   title?: string;
-  type?: "EVENT" | "PROJECT" | "EMPLOYMENT";
+  type?: "EVENT" | "PROJECT" | "EMPLOYMENT" | "SERVICE";
   clientName?: string | null;
   hourlyRate?: number | null;
   expectedIncome?: number | null;
@@ -37,8 +37,32 @@ export interface UpdateJobInput {
   notes?: string | null;
 }
 
-// Formatea un trabajo para el panel (card/fila compacta con enlace a /jobs/:id) y detalle completo
-function formatJobPayload(job: JobMetricInput) {
+function slugifyJobTitle(title: string): string {
+  return title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "trabajo";
+}
+
+function getJobDetailSlugs(jobs: JobMetricInput[]): Map<string, string> {
+  const counts = new Map<string, number>();
+  for (const job of jobs) {
+    const base = slugifyJobTitle(job.title ?? "");
+    counts.set(base, (counts.get(base) ?? 0) + 1);
+  }
+  const slugs = new Map<string, string>();
+  for (const job of jobs) {
+    const base = slugifyJobTitle(job.title ?? "");
+    const slug = (counts.get(base) ?? 0) > 1 ? `${base}-${job.id.slice(0, 8)}` : base;
+    slugs.set(job.id, slug);
+  }
+  return slugs;
+}
+
+// Formatea un trabajo para el panel y el detalle completo.
+function formatJobPayload(job: JobMetricInput, detailSlug = job.id) {
   const workdays: WorkdayMetricInput[] = job.workdays ?? [];
   const payments: PaymentMetricInput[] = job.payments ?? [];
 
@@ -71,7 +95,7 @@ function formatJobPayload(job: JobMetricInput) {
     payments,
     hasPendingData,
     sortAnchorDate,
-    detailPath: `/jobs/${job.id}`,
+    detailPath: `/jobs/${encodeURIComponent(detailSlug)}`,
     metrics: primaryMetrics,
     secondaryMetrics,
   };
@@ -102,7 +126,8 @@ export async function listJobsForDashboardService(userId: string) {
   try {
     const rawJobs = await jobModel.findJobsWithRelationsByUserId(userId);
     const sorted = sortJobsNewestFirst(rawJobs);
-    const items = sorted.map((job) => formatJobPayload(job));
+    const slugs = getJobDetailSlugs(rawJobs);
+    const items = sorted.map((job) => formatJobPayload(job, slugs.get(job.id)));
 
     return {
       status: 200,
@@ -115,16 +140,26 @@ export async function listJobsForDashboardService(userId: string) {
 }
 
 // Obtiene el detalle completo de un trabajo para la vista de edición/gestión
-export async function getJobDetailService(jobId: string, userId: string) {
+export async function getJobDetailService(identifier: string, userId: string) {
   try {
-    const job = await jobModel.findJobByIdAndUserId(jobId, userId);
+    let job = await jobModel.findJobByIdAndUserId(identifier, userId);
+    let slug: string | undefined;
+    if (!job) {
+      const allJobs = await jobModel.findJobsWithRelationsByUserId(userId);
+      const slugs = getJobDetailSlugs(allJobs);
+      job = allJobs.find((candidate) => slugs.get(candidate.id) === identifier) ?? null;
+      if (job) slug = slugs.get(job.id);
+    } else {
+      const allJobs = await jobModel.findJobsWithRelationsByUserId(userId);
+      slug = getJobDetailSlugs(allJobs).get(job.id);
+    }
     if (!job) {
       return { status: 404, message: "Trabajo no encontrado" };
     }
 
     return {
       status: 200,
-      job: formatJobPayload(job),
+      job: formatJobPayload(job, slug),
     };
   } catch (err) {
     console.error("Error en getJobDetailService:", err);
@@ -140,7 +175,7 @@ export async function createJobService(userId: string, input: CreateJobInput) {
 
   if (
     input.type !== undefined &&
-    !["EVENT", "PROJECT", "EMPLOYMENT"].includes(input.type)
+    !["EVENT", "PROJECT", "EMPLOYMENT", "SERVICE"].includes(input.type)
   ) {
     return { status: 400, message: "El tipo de trabajo no es válido" };
   }
@@ -197,7 +232,7 @@ export async function updateJobService(jobId: string, userId: string, input: Upd
     dataToUpdate.title = input.title.trim();
   }
   if (input.type !== undefined) {
-    if (!["EVENT", "PROJECT", "EMPLOYMENT"].includes(input.type)) {
+    if (!["EVENT", "PROJECT", "EMPLOYMENT", "SERVICE"].includes(input.type)) {
       return { status: 400, message: "El tipo de trabajo no es válido" };
     }
     dataToUpdate.type = input.type;

@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'215f31257916253f90d1f886861b018e62b5fa015c9add373b40610b31130766'>;
+  StorageHashBase<'563457a85b878ee07b0e876c34ec533ec78ef540503793a9055d7106247f2f1b'>;
 export type ExecutionHash =
   ExecutionHashBase<'e3b6f85f1ebfac2eba8e1e8d2c2db192020813f9f46c81fc825773aa0f04d08a'>;
 export type ProfileHash =
@@ -279,11 +279,15 @@ type FieldTypeOverrides = {
           readonly input: 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'ARCHIVED';
         };
         readonly type: {
-          readonly output: 'EVENT' | 'PROJECT' | 'EMPLOYMENT';
-          readonly input: 'EVENT' | 'PROJECT' | 'EMPLOYMENT';
+          readonly output: 'EVENT' | 'PROJECT' | 'EMPLOYMENT' | 'SERVICE';
+          readonly input: 'EVENT' | 'PROJECT' | 'EMPLOYMENT' | 'SERVICE';
         };
       };
       readonly Payment: {
+        readonly method: {
+          readonly output: 'CASH' | 'TRANSFER';
+          readonly input: 'CASH' | 'TRANSFER';
+        };
         readonly status: {
           readonly output: 'PENDING' | 'PAID' | 'CANCELLED';
           readonly input: 'PENDING' | 'PAID' | 'CANCELLED';
@@ -319,11 +323,15 @@ type ColumnTypeOverrides = {
         readonly input: 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'ARCHIVED';
       };
       readonly type: {
-        readonly output: 'EVENT' | 'PROJECT' | 'EMPLOYMENT';
-        readonly input: 'EVENT' | 'PROJECT' | 'EMPLOYMENT';
+        readonly output: 'EVENT' | 'PROJECT' | 'EMPLOYMENT' | 'SERVICE';
+        readonly input: 'EVENT' | 'PROJECT' | 'EMPLOYMENT' | 'SERVICE';
       };
     };
     readonly Payment: {
+      readonly method: {
+        readonly output: 'CASH' | 'TRANSFER';
+        readonly input: 'CASH' | 'TRANSFER';
+      };
       readonly status: {
         readonly output: 'PENDING' | 'PAID' | 'CANCELLED';
         readonly input: 'PENDING' | 'PAID' | 'CANCELLED';
@@ -375,6 +383,7 @@ export namespace Models {
     id: FieldOutputTypes['public']['Payment']['id'];
     isIncomplete: FieldOutputTypes['public']['Payment']['isIncomplete'];
     jobId: FieldOutputTypes['public']['Payment']['jobId'];
+    method: FieldOutputTypes['public']['Payment']['method'];
     notes: FieldOutputTypes['public']['Payment']['notes'];
     paidAt: FieldOutputTypes['public']['Payment']['paidAt'];
     status: FieldOutputTypes['public']['Payment']['status'];
@@ -620,6 +629,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly method: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly notes: {
@@ -981,7 +996,11 @@ type ContractBase = Omit<
             };
             readonly JobType: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['EVENT', 'PROJECT', 'EMPLOYMENT'];
+              readonly values: readonly ['EVENT', 'PROJECT', 'EMPLOYMENT', 'SERVICE'];
+            };
+            readonly PaymentMethod: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['CASH', 'TRANSFER'];
             };
             readonly PaymentStatus: {
               readonly kind: 'valueSet';
@@ -1156,6 +1175,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly method: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly notes: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1215,6 +1238,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly isIncomplete: { readonly column: 'isIncomplete' };
                 readonly jobId: { readonly column: 'jobId' };
+                readonly method: { readonly column: 'method' };
                 readonly notes: { readonly column: 'notes' };
                 readonly paidAt: { readonly column: 'paidAt' };
                 readonly status: { readonly column: 'status' };
@@ -1474,6 +1498,14 @@ type ContractBase = Omit<
               { readonly name: 'EVENT'; readonly value: 'EVENT' },
               { readonly name: 'PROJECT'; readonly value: 'PROJECT' },
               { readonly name: 'EMPLOYMENT'; readonly value: 'EMPLOYMENT' },
+              { readonly name: 'SERVICE'; readonly value: 'SERVICE' },
+            ];
+          };
+          readonly PaymentMethod: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'CASH'; readonly value: 'CASH' },
+              { readonly name: 'TRANSFER'; readonly value: 'TRANSFER' },
             ];
           };
           readonly PaymentStatus: {
@@ -1503,6 +1535,11 @@ type ContractBase = Omit<
             { readonly name: 'EVENT'; readonly value: 'EVENT' },
             { readonly name: 'PROJECT'; readonly value: 'PROJECT' },
             { readonly name: 'EMPLOYMENT'; readonly value: 'EMPLOYMENT' },
+            { readonly name: 'SERVICE'; readonly value: 'SERVICE' },
+          ];
+          readonly PaymentMethod: readonly [
+            { readonly name: 'CASH'; readonly value: 'CASH' },
+            { readonly name: 'TRANSFER'; readonly value: 'TRANSFER' },
           ];
           readonly PaymentStatus: readonly [
             { readonly name: 'PENDING'; readonly value: 'PENDING' },

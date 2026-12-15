@@ -12,6 +12,7 @@ export interface CreatePaymentInput {
   jobId: string;
   amount?: number | null;
   status?: "PENDING" | "PAID" | "CANCELLED";
+  method?: "CASH" | "TRANSFER" | null;
   dueDate?: string | Date | null;
   paidAt?: string | Date | null;
   notes?: string | null;
@@ -20,6 +21,7 @@ export interface CreatePaymentInput {
 export interface UpdatePaymentInput {
   amount?: number | null;
   status?: "PENDING" | "PAID" | "CANCELLED";
+  method?: "CASH" | "TRANSFER" | null;
   dueDate?: string | Date | null;
   paidAt?: string | Date | null;
   notes?: string | null;
@@ -63,6 +65,9 @@ export async function createPaymentService(userId: string, input: CreatePaymentI
   }
 
   const status = input.status ?? "PENDING";
+  if (input.method !== undefined && input.method !== null && input.method !== "CASH" && input.method !== "TRANSFER") {
+    return { status: 400, message: "La forma de pago no es válida" };
+  }
   const incomplete = isPaymentIncomplete(amount);
 
   try {
@@ -71,6 +76,7 @@ export async function createPaymentService(userId: string, input: CreatePaymentI
       jobId: input.jobId,
       amount,
       status,
+      method: input.method ?? null,
       isIncomplete: incomplete,
       dueDate,
       paidAt: status === "PAID" ? paidAt ?? new Date() : paidAt,
@@ -133,6 +139,9 @@ export async function updatePaymentService(
   }
 
   const nextStatus = input.status ?? existing.status;
+  if (input.method !== undefined && input.method !== null && input.method !== "CASH" && input.method !== "TRANSFER") {
+    return { status: 400, message: "La forma de pago no es válida" };
+  }
   const incomplete = isPaymentIncomplete(amount);
 
   const dataToUpdate: paymentModel.UpdatePaymentData = {
@@ -140,11 +149,17 @@ export async function updatePaymentService(
     status: nextStatus,
     isIncomplete: incomplete,
     dueDate,
-    paidAt: nextStatus === "PAID" && !paidAt ? new Date() : paidAt,
+    paidAt:
+      nextStatus === "PAID" && !paidAt && input.paidAt === undefined
+        ? new Date()
+        : paidAt,
   };
 
   if (input.notes !== undefined) {
     dataToUpdate.notes = input.notes ? input.notes.trim() : null;
+  }
+  if (input.method !== undefined) {
+    dataToUpdate.method = input.method;
   }
 
   try {

@@ -21,9 +21,9 @@ export async function getJobsService(): Promise<JobItem[]> {
   return res.jobs ?? [];
 }
 
-// Obtiene el detalle completo de un trabajo para /jobs/:id
-export async function getJobByIdService(jobId: string): Promise<JobItem> {
-  const res = await apiRequest<JobDetailResponse>(`/jobs/${jobId}`, {
+// Obtiene el detalle completo mediante ID o slug para /jobs/:slug
+export async function getJobByIdService(identifier: string): Promise<JobItem> {
+  const res = await apiRequest<JobDetailResponse>(`/jobs/${encodeURIComponent(identifier)}`, {
     method: "GET",
   });
   return res.job;

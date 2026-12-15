@@ -1,10 +1,11 @@
 // Estados operativos de un trabajo
 export type JobStatus = "ACTIVE" | "PAUSED" | "COMPLETED" | "ARCHIVED";
 
-export type JobType = "EVENT" | "PROJECT" | "EMPLOYMENT";
+export type JobType = "EMPLOYMENT" | "PROJECT" | "EVENT" | "SERVICE";
 
 // Estado de un cobro vinculado a un trabajo
 export type PaymentStatus = "PENDING" | "PAID" | "CANCELLED";
+export type PaymentMethod = "CASH" | "TRANSFER";
 
 // Métricas principales calculadas solo con información concreta consolidada
 export interface PrimaryJobMetrics {
@@ -45,6 +46,7 @@ export interface PaymentItem {
   jobId: string;
   amount: number | string | null;
   status: PaymentStatus;
+  method: PaymentMethod | null;
   isIncomplete: boolean;
   dueDate: string | null;
   paidAt: string | null;
@@ -111,6 +113,7 @@ export interface UpdateWorkdayPayload {
   workDate?: string | null;
   startTime?: string | null;
   endTime?: string | null;
+  breakMinutes?: number | null;
   minutes?: number | null;
   description?: string | null;
 }
@@ -120,6 +123,7 @@ export interface CreatePaymentPayload {
   jobId: string;
   amount?: number | null;
   status?: PaymentStatus;
+  method?: PaymentMethod | null;
   dueDate?: string | null;
   paidAt?: string | null;
   notes?: string | null;
@@ -128,6 +132,7 @@ export interface CreatePaymentPayload {
 export interface UpdatePaymentPayload {
   amount?: number | null;
   status?: PaymentStatus;
+  method?: PaymentMethod | null;
   dueDate?: string | null;
   paidAt?: string | null;
   notes?: string | null;

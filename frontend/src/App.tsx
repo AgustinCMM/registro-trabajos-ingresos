@@ -32,7 +32,15 @@ export function App() {
           }
         />
         <Route
-          path="/jobs/:id"
+          path="/jobs"
+          element={
+            <PrivateRoute>
+              <DashboardPage jobsOnly />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/jobs/:slug"
           element={
             <PrivateRoute>
               <JobDetailPage />

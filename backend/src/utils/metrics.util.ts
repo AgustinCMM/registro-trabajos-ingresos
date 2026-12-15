@@ -28,7 +28,7 @@ export interface JobMetricInput {
   id: string;
   userId?: string;
   title?: string;
-  type?: "EVENT" | "PROJECT" | "EMPLOYMENT";
+  type?: "EVENT" | "PROJECT" | "EMPLOYMENT" | "SERVICE";
   clientName?: string | null;
   hourlyRate?: number | string | { toNumber?: () => number } | null;
   expectedIncome?: number | string | { toNumber?: () => number } | null;

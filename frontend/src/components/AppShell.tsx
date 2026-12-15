@@ -36,7 +36,9 @@ export function AppShell({ children }: AppShellProps) {
   };
   const pageTitle = location.pathname.startsWith('/jobs/')
     ? 'Trabajos'
-    : pageTitles[location.pathname] ?? 'Rendimium';
+    : location.pathname === '/jobs'
+      ? 'Trabajos'
+      : pageTitles[location.pathname] ?? 'Rendimium';
 
   useEffect(() => {
     let isMounted = true;
@@ -80,10 +82,8 @@ export function AppShell({ children }: AppShellProps) {
             <NavIcon kind="panel" />Panel
           </NavLink>
           <NavLink
-            to="/dashboard#trabajos"
-            className={() =>
-              `sidebar-link${location.hash === '#trabajos' || location.pathname.startsWith('/jobs/') ? ' active' : ''}`
-            }
+            to="/jobs"
+            className={({ isActive }) => `sidebar-link${isActive || location.pathname.startsWith('/jobs/') ? ' active' : ''}`}
           >
             <NavIcon kind="work" />Trabajos
           </NavLink>

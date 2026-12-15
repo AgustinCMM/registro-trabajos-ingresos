@@ -5,7 +5,7 @@ import { db } from "../prisma/db";
 export interface CreateJobData {
   userId: string;
   title: string;
-  type?: "EVENT" | "PROJECT" | "EMPLOYMENT";
+  type?: "EVENT" | "PROJECT" | "EMPLOYMENT" | "SERVICE";
   clientName?: string | null;
   hourlyRate?: string | number | null;
   expectedIncome?: string | number | null;
@@ -16,7 +16,7 @@ export interface CreateJobData {
 
 export interface UpdateJobData {
   title?: string;
-  type?: "EVENT" | "PROJECT" | "EMPLOYMENT";
+  type?: "EVENT" | "PROJECT" | "EMPLOYMENT" | "SERVICE";
   clientName?: string | null;
   hourlyRate?: string | number | null;
   expectedIncome?: string | number | null;

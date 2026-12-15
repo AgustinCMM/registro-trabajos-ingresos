@@ -1,175 +1,97 @@
 import { useState } from 'react';
-import {
-  deleteWorkdayService,
-  updateWorkdayService,
-} from '../services/workday.service';
+import { deleteWorkdayService } from '../services/workday.service';
 import type { WorkdayItem } from '../types/rendimium.types';
+import { ConfirmationModal } from './ConfirmationModal';
+import { WorkdayFormModal } from './WorkdayFormModal';
 
 interface WorkdaysSectionProps {
   workdays: WorkdayItem[];
+  jobId: string;
+  onAdd: () => void;
   onUpdated: () => Promise<void>;
 }
 
-function crossesMidnight(startIso: string | null, endIso: string | null): boolean {
-  if (!startIso || !endIso) return false;
-  const start = new Date(startIso);
-  const end = new Date(endIso);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return false;
-  return end.toDateString() !== start.toDateString() || end.getTime() <= start.getTime();
+function formatTime(value: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 }
 
-function formatTimeRange(workday: WorkdayItem): string {
-  if (!workday.startTime && !workday.endTime) return 'Sin horario';
-  const fmt = (iso: string | null) => {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '—';
-    return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-  };
-  const suffix = crossesMidnight(workday.startTime, workday.endTime) ? ' (+1 día)' : '';
-  return `${fmt(workday.startTime)} - ${fmt(workday.endTime)}${suffix}`;
+function formatDate(value: string | null): string {
+  if (!value) return 'Sin fecha';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Sin fecha' : date.toLocaleDateString('es-ES');
 }
 
-export function WorkdaysSection({
-  workdays,
-  onUpdated,
-}: WorkdaysSectionProps) {
+function isNextDay(start: string | null, end: string | null): boolean {
+  if (!start || !end) return false;
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  return !Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime()) && endDate.toDateString() !== startDate.toDateString();
+}
+
+export function WorkdaysSection({ workdays, jobId, onAdd, onUpdated }: WorkdaysSectionProps) {
+  const [editing, setEditing] = useState<WorkdayItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<WorkdayItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editEndTime, setEditEndTime] = useState('');
-
-  function startEditEnd(workday: WorkdayItem) {
-    setEditingId(workday.id);
-    setEditEndTime(workday.endTime ? workday.endTime.slice(0, 16) : '');
-  }
-
-  async function handleSaveEnd(workdayId: string) {
-    if (!editEndTime) return;
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
       setError(null);
-      await updateWorkdayService(workdayId, {
-        endTime: new Date(editEndTime).toISOString(),
-      });
-      setEditingId(null);
-      setEditEndTime('');
+      await deleteWorkdayService(deleteTarget.id);
+      setDeleteTarget(null);
       await onUpdated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al actualizar la salida');
-    }
-  }
-
-  async function handleDelete(workdayId: string) {
-    try {
-      setError(null);
-      await deleteWorkdayService(workdayId);
-      await onUpdated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al eliminar la jornada');
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'No se pudo eliminar la jornada.');
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   }
 
   return (
-    <section className="surface-card section-card">
-      <div className="section-heading">
+    <section className="surface-card section-card detail-records-section">
+      <header className="records-heading">
         <div>
           <h3 className="section-title">Jornadas</h3>
-          <p className="section-caption">
-            {workdays.length} {workdays.length === 1 ? 'jornada' : 'jornadas'}
-          </p>
+          <p className="section-caption">{workdays.length} {workdays.length === 1 ? 'jornada' : 'jornadas'}</p>
         </div>
-      </div>
-
-      {error && (
-        <p className="error-text" role="alert">
-          {error}
-        </p>
+        <button type="button" className="button button-secondary" onClick={onAdd}>＋ Añadir jornada</button>
+      </header>
+      {error && <p className="error-text" role="alert">{error}</p>}
+      {workdays.length === 0 ? <p className="section-caption">Sin jornadas registradas todavía.</p> : (
+        <ul className="record-list">
+          {workdays.map((workday) => (
+            <li className="record-list-item workday-record" key={workday.id}>
+              <div className="record-main">
+                <div className="record-primary-line">
+                  <strong>{formatDate(workday.workDate ?? workday.startTime)}</strong>
+                  {workday.minutes !== null && workday.minutes > 0 && <span className="hours-pill">{Number((workday.minutes / 60).toFixed(2)).toString().replace('.', ',')} h</span>}
+                </div>
+                <p className="record-secondary-line">
+                  {workday.startTime || workday.endTime
+                    ? `${formatTime(workday.startTime)} – ${formatTime(workday.endTime)}${isNextDay(workday.startTime, workday.endTime) ? ' (+1 día)' : ''}`
+                    : 'Sin horario'}
+                  <span>Descanso: {workday.breakMinutes} min</span>
+                </p>
+                {workday.description && <p className="record-description">{workday.description}</p>}
+              </div>
+              <div className="record-actions record-actions-column">
+                <button type="button" className="text-action" onClick={() => setEditing(workday)}>Editar</button>
+                <button type="button" className="text-action text-action-danger" onClick={() => setDeleteTarget(workday)}>Eliminar</button>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
+      <p className="section-caption records-footnote">Las jornadas sin horario completo no suman horas.</p>
 
-      {workdays.length === 0 ? (
-        <p className="section-caption">Sin jornadas registradas todavía.</p>
-      ) : (
-        <div className="table-responsive">
-          <table className="jobs-table">
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Horario</th>
-                <th>Descanso</th>
-                <th>Horas</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {workdays.map((workday) => (
-                <tr key={workday.id}>
-                  <td>
-                    {workday.workDate
-                      ? new Date(workday.workDate).toLocaleDateString('es-ES')
-                      : 'Sin fecha'}
-                  </td>
-                  <td>{formatTimeRange(workday)}</td>
-                  <td>{workday.breakMinutes} min</td>
-                  <td>
-                    {workday.minutes !== null && workday.minutes > 0
-                      ? `${Number((workday.minutes / 60).toFixed(2))
-                          .toString()
-                          .replace('.', ',')} h`
-                      : '—'}
-                  </td>
-                  <td>
-                    {editingId === workday.id ? (
-                      <div className="row-actions">
-                        <input
-                          type="datetime-local"
-                          className="input-control"
-                          value={editEndTime}
-                          onChange={(e) => setEditEndTime(e.target.value)}
-                        />
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          onClick={() => void handleSaveEnd(workday.id)}
-                        >
-                          Guardar
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() => setEditingId(null)}
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() => startEditEnd(workday)}
-                        >
-                          {workday.endTime ? 'Editar salida' : 'Completar salida'}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() => void handleDelete(workday.id)}
-                        >
-                          Eliminar
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <p className="section-caption">
-        Las jornadas sin horario cerrado no suman horas hasta completarse.
-      </p>
+      <WorkdayFormModal isOpen={Boolean(editing)} jobId={jobId} workday={editing ?? undefined} onClose={() => setEditing(null)} onSaved={onUpdated} />
+      <ConfirmationModal isOpen={Boolean(deleteTarget)} title="Eliminar jornada" message={deleteTarget ? `¿Querés eliminar la jornada del ${formatDate(deleteTarget.workDate)}? Esta acción no se puede deshacer.` : ''} isBusy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={() => void handleDelete()} />
     </section>
   );
 }
