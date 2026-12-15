@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getJobsService } from '../services/job.service';
 import { JobFormModal } from './JobFormModal';
 import { getCurrentUserRequest, logoutRequest } from '../services/user.service';
 import type { JobItem, JobType } from '../types/rendimium.types';
 import type { User } from '../types/auth.types';
+import { formatHoursAsHoursAndMinutes } from '../utils/time.util';
+import { UiIcon } from './UiIcon';
 
 interface MonthlySummaryBucket {
   key: string;
@@ -38,7 +40,7 @@ function formatMonthLabel(monthKey: string): string {
 }
 
 function formatHoursLabel(hours: number): string {
-  return `${Number(hours.toFixed(2)).toString().replace('.', ',')} h`;
+  return formatHoursAsHoursAndMinutes(hours);
 }
 
 function formatCurrencyLabel(amount: number): string {
@@ -77,20 +79,40 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
   const [typeFilter, setTypeFilter] = useState<'ALL' | JobType>('ALL');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [showAllMonths, setShowAllMonths] = useState(false);
-  const [monthsPerRow, setMonthsPerRow] = useState(() => {
-    if (typeof window === 'undefined') return 4;
-    if (window.innerWidth <= 440) return 1;
-    if (window.innerWidth <= 980) return 2;
-    return 4;
+  const [showAllJobs, setShowAllJobs] = useState(false);
+  const monthGridRef = useRef<HTMLDivElement>(null);
+  const [monthsPerRow, setMonthsPerRow] = useState(1);
+  const [jobsVisibleByDefault, setJobsVisibleByDefault] = useState(() => {
+    if (typeof window === 'undefined') return 5;
+    if (window.innerWidth <= 440) return 3;
+    if (window.innerWidth <= 980) return 4;
+    return 5;
   });
 
   useEffect(() => {
-    const updateMonthsPerRow = () => {
-      setMonthsPerRow(window.innerWidth <= 440 ? 1 : window.innerWidth <= 980 ? 2 : 4);
+    const updateJobsVisibleByDefault = () => {
+      setJobsVisibleByDefault(window.innerWidth <= 440 ? 3 : window.innerWidth <= 980 ? 4 : 5);
     };
-    window.addEventListener('resize', updateMonthsPerRow);
-    return () => window.removeEventListener('resize', updateMonthsPerRow);
+    window.addEventListener('resize', updateJobsVisibleByDefault);
+    return () => window.removeEventListener('resize', updateJobsVisibleByDefault);
   }, []);
+
+  useEffect(() => {
+    const monthGrid = monthGridRef.current;
+    if (!monthGrid) return;
+
+    const updateMonthsPerRow = () => {
+      const cardMinWidth = 220;
+      const columnGap = 12;
+      const columns = Math.max(1, Math.min(4, Math.floor((monthGrid.clientWidth + columnGap) / (cardMinWidth + columnGap))));
+      setMonthsPerRow(columns);
+    };
+
+    const observer = new ResizeObserver(updateMonthsPerRow);
+    observer.observe(monthGrid);
+    updateMonthsPerRow();
+    return () => observer.disconnect();
+  }, [jobs.length, jobsOnly]);
 
   async function loadDashboardData() {
     try {
@@ -266,7 +288,11 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
               </p>
             ) : (
               <>
-                <div className="month-summary-grid">
+                <div
+                  ref={monthGridRef}
+                  className="month-summary-grid"
+                  style={{ gridTemplateColumns: `repeat(${monthsPerRow}, minmax(0, 1fr))` }}
+                >
                   {(showAllMonths ? monthlySummary : monthlySummary.slice(0, monthsPerRow)).map((month) => (
                     <article key={month.key} className="month-summary-card">
                       <div className="month-summary-header">
@@ -302,7 +328,9 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
                     onClick={() => setShowAllMonths((showing) => !showing)}
                   >
                     {showAllMonths ? 'Mostrar menos' : 'Mostrar más'}
-                    <span aria-hidden="true">{showAllMonths ? '⌃' : '⌄'}</span>
+                    <svg className={`expand-chevron${showAllMonths ? ' is-expanded' : ''}`} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
                   </button>
                 )}
               </>
@@ -337,7 +365,7 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
 
         <div className="jobs-toolbar-filters">
           <label className="jobs-filter jobs-type-filter">
-            <span>Tipo:</span>
+            <span><UiIcon name="filter" /> Tipo:</span>
             <select
               className="input-control"
               value={typeFilter}
@@ -350,9 +378,10 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
               <option value="EVENT">Eventos</option>
               <option value="SERVICE">Servicios</option>
             </select>
+            <UiIcon className="jobs-filter-chevron" name="chevronDown" />
           </label>
           <label className="jobs-filter jobs-status-filter">
-            <span>Estado:</span>
+            <span><UiIcon name="filter" /> Estado:</span>
             <select
               className="input-control"
               value={statusFilter}
@@ -363,15 +392,19 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
               <option value="PENDING">Pendiente</option>
               <option value="COMPLETE">Completo</option>
             </select>
+            <UiIcon className="jobs-filter-chevron" name="chevronDown" />
           </label>
-          <input
-            type="search"
-            className="input-control jobs-search"
-            placeholder="Buscar por nombre..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Buscar trabajos por nombre"
-          />
+          <label className="jobs-search-field">
+            <UiIcon name="search" />
+            <input
+              type="search"
+              className="input-control jobs-search"
+              placeholder="Buscar por nombre..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Buscar trabajos por nombre"
+            />
+          </label>
         </div>
 
         {filteredJobs.length === 0 ? (
@@ -380,10 +413,11 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
           </p>
         ) : (
           <div className="jobs-card-list">
-            {filteredJobs.map((job) => (
+            {(showAllJobs ? filteredJobs : filteredJobs.slice(0, jobsVisibleByDefault)).map((job) => (
               <article
                 key={job.id}
                 className="job-overview-card"
+                data-job-type={job.type.toLowerCase()}
                 role="link"
                 tabIndex={0}
                 aria-label={`Abrir trabajo ${job.title}`}
@@ -416,11 +450,19 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
                 <div className="job-card-yield">
                   <span>Rendimiento</span>
                   <strong>{formatYieldLabel(job.metrics.hourlyYield)}</strong>
-                  <span className="jobs-row-arrow" aria-hidden="true">›</span>
+                  <span className="jobs-row-arrow"><UiIcon name="chevronRight" /></span>
                 </div>
               </article>
             ))}
           </div>
+        )}
+        {filteredJobs.length > jobsVisibleByDefault && (
+          <button type="button" className="month-summary-more jobs-show-more" onClick={() => setShowAllJobs((showing) => !showing)}>
+            {showAllJobs ? 'Mostrar menos' : 'Mostrar más'}
+            <svg className={`expand-chevron${showAllJobs ? ' is-expanded' : ''}`} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
         )}
       </section>
 

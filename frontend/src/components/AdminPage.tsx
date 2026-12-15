@@ -8,6 +8,7 @@ import {
   logoutRequest,
 } from '../services/user.service';
 import type { User } from '../types/auth.types';
+import { UiIcon } from './UiIcon';
 
 // Columnas ordenables en la tabla de usuarios
 type SortField = 'email' | 'username' | 'role' | 'status' | 'lastLogin';
@@ -21,6 +22,8 @@ export function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | 'USER' | 'ADMIN'>('ALL');
 
   // Ordenación inicial por email ascendente
   const [sortField, setSortField] = useState<SortField>('email');
@@ -101,7 +104,15 @@ export function AdminPage() {
 
   // Ordena la lista según columna y dirección sin mutar el estado original
   const sortedUsers = useMemo(() => {
-    const copy = [...users];
+    const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+    const copy = users.filter((user) => {
+      const matchesRole = roleFilter === 'ALL' || user.role === roleFilter;
+      const matchesSearch = !normalizedSearch ||
+        user.email.toLocaleLowerCase().includes(normalizedSearch) ||
+        user.username.toLocaleLowerCase().includes(normalizedSearch) ||
+        user.name.toLocaleLowerCase().includes(normalizedSearch);
+      return matchesRole && matchesSearch;
+    });
     const directionFactor = sortDirection === 'asc' ? 1 : -1;
 
     copy.sort((a, b) => {
@@ -127,7 +138,7 @@ export function AdminPage() {
     });
 
     return copy;
-  }, [users, sortField, sortDirection]);
+  }, [users, sortField, sortDirection, searchQuery, roleFilter]);
 
   if (loading) {
     return <div className="surface-card loading-state" role="status">Cargando administración…</div>;
@@ -143,11 +154,34 @@ export function AdminPage() {
         </p>
       </header>
 
-      <section className="surface-card section-card">
-        <div className="section-heading">
+      <section className="surface-card section-card admin-users-card">
+        <div className="section-heading admin-users-heading">
           <div>
-            <h3 className="section-title">Usuarios registrados</h3>
-            <p className="section-caption">{users.length} {users.length === 1 ? 'cuenta' : 'cuentas'}</p>
+            <div className="admin-users-title">
+              <h3 className="section-title">Usuarios registrados</h3>
+              <span className="admin-count-pill">{users.length} {users.length === 1 ? 'cuenta' : 'cuentas'}</span>
+            </div>
+          </div>
+          <div className="admin-user-filters">
+            <label className="admin-search-field">
+              <UiIcon name="search" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Buscar usuario o email..."
+                aria-label="Buscar usuario o email"
+              />
+            </label>
+            <label className="admin-role-filter">
+              <UiIcon name="filter" />
+              <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value as 'ALL' | 'USER' | 'ADMIN')} aria-label="Filtrar usuarios por rol">
+                <option value="ALL">Todos los roles</option>
+                <option value="ADMIN">Administradores</option>
+                <option value="USER">Usuarios</option>
+              </select>
+              <UiIcon name="chevronDown" />
+            </label>
           </div>
         </div>
 
@@ -187,25 +221,39 @@ export function AdminPage() {
             </thead>
             <tbody>
               {sortedUsers.length === 0 && (
-                <tr><td className="table-empty" colSpan={6}>Todavía no hay usuarios registrados.</td></tr>
+                <tr><td className="table-empty" colSpan={6}>{users.length === 0 ? 'Todavía no hay usuarios registrados.' : 'No hay usuarios que coincidan con los filtros.'}</td></tr>
               )}
               {sortedUsers.map((u) => {
                 const active = u.isActive ?? true;
                 const isProtectedAdmin = u.isProtectedAdmin ?? false;
                 const isSelf = currentUser?.id === u.id;
                 const busy = actionId === u.id;
+                const avatarInitials = u.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase() || u.username.slice(0, 2).toLocaleUpperCase();
 
                 return (
                   <tr key={u.id}>
-                    <td>
-                      <span className="user-primary">{u.email}</span>
-                      {isProtectedAdmin && <span className="status-badge status-protected">Admin protegido</span>}
+                    <td data-label="Email">
+                      <div className="admin-user-identity">
+                        <span className="admin-user-avatar" aria-hidden="true">{avatarInitials}</span>
+                        <div className="admin-user-email">
+                          <span className="user-primary">{u.email}</span>
+                          <span className="admin-username-inline">@{u.username}</span>
+                          {isProtectedAdmin && <span className="status-badge status-protected"><UiIcon name="lock" /> Admin protegido</span>}
+                          <div className="admin-compact-metadata">
+                            {u.role === 'ADMIN'
+                              ? <span className="admin-role-pill"><UiIcon name="shield" /> Administrador</span>
+                              : <span className="admin-user-role">Usuario</span>}
+                            <span className={`status-badge ${active ? 'status-active' : 'status-inactive'}`}>{active ? 'Activo' : 'Inactivo'}</span>
+                            <span className="admin-last-login-compact">Acceso: {u.lastLogin ? new Date(u.lastLogin).toLocaleDateString('es-ES') : '—'}</span>
+                          </div>
+                        </div>
+                      </div>
                     </td>
-                    <td>@{u.username}</td>
-                    <td>{u.role === 'ADMIN' ? 'Administrador' : 'Usuario'}</td>
-                    <td><span className={`status-badge ${active ? 'status-active' : 'status-inactive'}`}>{active ? 'Activo' : 'Inactivo'}</span></td>
-                    <td>{u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : '—'}</td>
-                    <td>
+                    <td data-label="Usuario"><span className="admin-username">@{u.username}</span></td>
+                    <td data-label="Rol">{u.role === 'ADMIN' ? <span className="admin-role-pill"><UiIcon name="shield" /> Administrador</span> : <span className="admin-user-role">Usuario</span>}</td>
+                    <td data-label="Estado"><span className={`status-badge ${active ? 'status-active' : 'status-inactive'}`}>{active ? 'Activo' : 'Inactivo'}</span></td>
+                    <td data-label="Último acceso">{u.lastLogin ? new Date(u.lastLogin).toLocaleDateString('es-ES') : '—'}</td>
+                    <td data-label="Acciones">
                       <div className="table-actions">
                         <button
                           className="button button-secondary button-small"
@@ -214,16 +262,16 @@ export function AdminPage() {
                           onClick={() => handleToggleRole(u)}
                           title={isProtectedAdmin ? 'Esta cuenta está protegida' : undefined}
                         >
-                          {isProtectedAdmin ? 'Rol protegido' : 'Cambiar rol'}
+                          {isProtectedAdmin ? <><UiIcon name="lock" /> Rol protegido</> : <><UiIcon name="switch" /> Cambiar rol</>}
                         </button>
                         <button
-                          className={`button button-small ${active ? 'button-danger' : 'button-secondary'}`}
+                          className={`button button-small ${active ? 'button-danger' : 'admin-activate-button'}`}
                           type="button"
                           disabled={busy || isProtectedAdmin || (isSelf && active)}
                           onClick={() => handleToggleStatus(u)}
                           title={isProtectedAdmin ? 'Esta cuenta no se puede desactivar' : undefined}
                         >
-                          {active ? 'Desactivar' : 'Activar'}
+                          {active ? 'Desactivar' : <><UiIcon name="play" /> Activar</>}
                         </button>
                       </div>
                     </td>

@@ -3,6 +3,7 @@ import { deleteWorkdayService } from '../services/workday.service';
 import type { WorkdayItem } from '../types/rendimium.types';
 import { ConfirmationModal } from './ConfirmationModal';
 import { WorkdayFormModal } from './WorkdayFormModal';
+import { formatMinutesAsHoursAndMinutes } from '../utils/time.util';
 
 interface WorkdaysSectionProps {
   workdays: WorkdayItem[];
@@ -70,7 +71,7 @@ export function WorkdaysSection({ workdays, jobId, onAdd, onUpdated }: WorkdaysS
               <div className="record-main">
                 <div className="record-primary-line">
                   <strong>{formatDate(workday.workDate ?? workday.startTime)}</strong>
-                  {workday.minutes !== null && workday.minutes > 0 && <span className="hours-pill">{Number((workday.minutes / 60).toFixed(2)).toString().replace('.', ',')} h</span>}
+                  {workday.minutes !== null && workday.minutes > 0 && <span className="hours-pill">{formatMinutesAsHoursAndMinutes(workday.minutes)}</span>}
                 </div>
                 <p className="record-secondary-line">
                   {workday.startTime || workday.endTime

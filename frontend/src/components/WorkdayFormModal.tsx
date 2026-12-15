@@ -2,6 +2,7 @@ import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { createWorkdayService, updateWorkdayService } from '../services/workday.service';
 import type { CreateWorkdayPayload, UpdateWorkdayPayload, WorkdayItem } from '../types/rendimium.types';
+import { formatMinutesAsHoursAndMinutes } from '../utils/time.util';
 
 interface WorkdayFormModalProps {
   isOpen: boolean;
@@ -134,7 +135,7 @@ export function WorkdayFormModal({ isOpen, jobId, workday, onClose, onSaved }: W
             </label>
           </div>
           {preview.error ? <p className="feedback feedback-error">{preview.error}</p> : preview.minutes !== null ? (
-            <p className="feedback feedback-success">Duración neta: <strong>{(preview.minutes / 60).toFixed(2)} h</strong>{preview.crossesMidnight ? ' (+1 día)' : ''}</p>
+            <p className="feedback feedback-success">Duración neta: <strong>{formatMinutesAsHoursAndMinutes(preview.minutes)}</strong>{preview.crossesMidnight ? ' (+1 día)' : ''}</p>
           ) : <p className="form-help">Sin horario completo se guardará como jornada incompleta y no sumará horas.</p>}
           <label className="form-field">
             <span>Notas (opcional)</span>

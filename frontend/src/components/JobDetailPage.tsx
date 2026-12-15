@@ -14,6 +14,7 @@ import {
   updateJobService,
 } from '../services/job.service';
 import type { JobItem, JobType } from '../types/rendimium.types';
+import { formatHoursAsHoursAndMinutes } from '../utils/time.util';
 
 function formatCurrency(value: number | string | null): string {
   if (value === null || value === '') return '—';
@@ -122,7 +123,8 @@ export function JobDetailPage() {
               onClick={() => void handleToggleStatus()}
               disabled={saving}
             >
-              {job.status === 'COMPLETED' ? '◉  Marcar como pendiente' : '◉  Marcar como completo'}
+              <UiIcon name={job.status === 'COMPLETED' ? 'clock' : 'circleCheck'} />
+              {job.status === 'COMPLETED' ? 'Marcar como pendiente' : 'Marcar como completo'}
             </button>
           </div>
         </div>
@@ -138,7 +140,7 @@ export function JobDetailPage() {
       <section className="kpi-grid" aria-label="Métricas principales">
         <article className="surface-card kpi-card">
           <span className="kpi-label"><UiIcon name="clock" /> Horas totales</span>
-          <strong className="kpi-value">{Number(job.metrics.workedHours.toFixed(2)).toString().replace('.', ',')} h</strong>
+          <strong className="kpi-value">{formatHoursAsHoursAndMinutes(job.metrics.workedHours)}</strong>
           <span className="kpi-sub">{job.workdays.length} {job.workdays.length === 1 ? 'jornada registrada' : 'jornadas registradas'}</span>
         </article>
         <article className="surface-card kpi-card">
