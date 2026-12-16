@@ -36,24 +36,44 @@ function normalizeDecimalField(value: string | number | null | undefined): strin
   return String(value);
 }
 
-// Obtiene todos los trabajos del usuario con jornadas y cobros para métricas y ordenación
+// Lista únicamente las filas Job del usuario sin cargar relaciones hijas
+export async function findJobsByUserId(userId: string) {
+  return db.orm.public.Job.where({ userId }).all();
+}
+
+// Obtiene todos los trabajos del usuario con jornadas y cobros en 3 consultas agrupadas
 export async function findJobsWithRelationsByUserId(userId: string) {
-  const jobs = await db.orm.public.Job.where({ userId }).all();
+  const [jobs, workdays, payments] = await Promise.all([
+    db.orm.public.Job.where({ userId }).all(),
+    db.orm.public.Workday.where({ userId }).all(),
+    db.orm.public.Payment.where({ userId }).all(),
+  ]);
 
-  return Promise.all(
-    jobs.map(async (job) => {
-      const [workdays, payments] = await Promise.all([
-        db.orm.public.Workday.where({ jobId: job.id, userId }).all(),
-        db.orm.public.Payment.where({ jobId: job.id, userId }).all(),
-      ]);
+  const workdaysByJobId = new Map<string, typeof workdays>();
+  for (const workday of workdays) {
+    const list = workdaysByJobId.get(workday.jobId);
+    if (list) {
+      list.push(workday);
+    } else {
+      workdaysByJobId.set(workday.jobId, [workday]);
+    }
+  }
 
-      return {
-        ...job,
-        workdays,
-        payments,
-      };
-    })
-  );
+  const paymentsByJobId = new Map<string, typeof payments>();
+  for (const payment of payments) {
+    const list = paymentsByJobId.get(payment.jobId);
+    if (list) {
+      list.push(payment);
+    } else {
+      paymentsByJobId.set(payment.jobId, [payment]);
+    }
+  }
+
+  return jobs.map((job) => ({
+    ...job,
+    workdays: workdaysByJobId.get(job.id) ?? [],
+    payments: paymentsByJobId.get(job.id) ?? [],
+  }));
 }
 
 // Obtiene un trabajo por ID y userId incluyendo sus jornadas y cobros

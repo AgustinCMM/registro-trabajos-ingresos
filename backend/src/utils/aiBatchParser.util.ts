@@ -1,6 +1,6 @@
 // Extrae uno o varios trabajos con sus jornadas y cobros desde texto plano usando Groq.
 
-import Groq from "groq-sdk";
+import { requestGroqJsonCompletion } from "./aiGroqClient.util";
 
 export type BatchJobType = "EVENT" | "PROJECT" | "EMPLOYMENT" | "SERVICE";
 export type BatchPaymentStatus = "PENDING" | "PAID" | "CANCELLED";
@@ -46,70 +46,7 @@ function buildBatchSystemPrompt(): string {
   ].join("\n");
 }
 
-// Extrae el primer objeto JSON completo respetando cadenas y secuencias de escape
-function extractJsonObject(rawContent: string): string {
-  const start = rawContent.indexOf("{");
-  if (start === -1) {
-    throw new Error("La respuesta de IA no contiene un JSON válido.");
-  }
-
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-
-  for (let i = start; i < rawContent.length; i += 1) {
-    const ch = rawContent[i];
-
-    if (escaped) {
-      escaped = false;
-      continue;
-    }
-
-    if (ch === "\\" && inString) {
-      escaped = true;
-      continue;
-    }
-
-    if (ch === '"') {
-      inString = !inString;
-      continue;
-    }
-
-    if (inString) {
-      continue;
-    }
-
-    if (ch === "{") {
-      depth += 1;
-    } else if (ch === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        return rawContent.slice(start, i + 1);
-      }
-    }
-  }
-
-  throw new Error("La respuesta de IA devolvió un JSON incompleto.");
-}
-
 // Invoca a Groq para convertir un prompt en texto plano en trabajos con jornadas y cobros
 export async function parseBatchWithGroq(text: string): Promise<ParsedBatchPayload> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error("Falta GROQ_API_KEY en el entorno del servidor.");
-  }
-
-  const groq = new Groq({ apiKey });
-  const completion = await groq.chat.completions.create({
-    model: "openai/gpt-oss-20b",
-    temperature: 0,
-    messages: [
-      { role: "system", content: buildBatchSystemPrompt() },
-      { role: "user", content: text },
-    ],
-  });
-
-  const content = completion.choices[0]?.message?.content ?? "";
-  const jsonText = extractJsonObject(content);
-  return JSON.parse(jsonText) as ParsedBatchPayload;
+  return requestGroqJsonCompletion<ParsedBatchPayload>(buildBatchSystemPrompt(), text);
 }

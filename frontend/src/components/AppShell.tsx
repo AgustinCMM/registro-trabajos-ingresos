@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { getCurrentUserRequest, logoutRequest } from '../services/user.service';
+import type { User } from '../types/auth.types';
+import { CurrentUserContext } from '../context/currentUserContext';
 
 type AppShellProps = {
   children: ReactNode;
@@ -27,9 +29,11 @@ function NavIcon({ kind }: { kind: 'panel' | 'work' | 'clients' | 'payments' | '
 export function AppShell({ children }: AppShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [username, setUsername] = useState('');
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [menuOpenPath, setMenuOpenPath] = useState<string | null>(null);
+  const isMenuOpen = menuOpenPath === location.pathname;
+  const username = currentUser?.username ?? '';
+  const isAdmin = currentUser?.role === 'ADMIN';
   const pageTitles: Record<string, string> = {
     '/dashboard': 'Panel',
     '/assistant': 'Asistente IA',
@@ -43,19 +47,15 @@ export function AppShell({ children }: AppShellProps) {
       : pageTitles[location.pathname] ?? 'Rendimium';
 
   useEffect(() => {
-    setIsMenuOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
     let isMounted = true;
 
     getCurrentUserRequest()
       .then((user) => {
         if (!isMounted) return;
-        setUsername(user.username);
-        setIsAdmin(user.role === 'ADMIN');
+        setCurrentUser(user);
       })
       .catch(() => {
+        if (!isMounted) return;
         logoutRequest();
         navigate('/login', { replace: true });
       });
@@ -64,6 +64,11 @@ export function AppShell({ children }: AppShellProps) {
       isMounted = false;
     };
   }, [navigate]);
+
+  const userContextValue = useMemo(
+    () => ({ currentUser, setCurrentUser }),
+    [currentUser]
+  );
 
   const handleLogout = () => {
     logoutRequest();
@@ -83,7 +88,9 @@ export function AppShell({ children }: AppShellProps) {
             aria-expanded={isMenuOpen}
             aria-controls="sidebar-navigation"
             aria-label={isMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
-            onClick={() => setIsMenuOpen((open) => !open)}
+            onClick={() =>
+              setMenuOpenPath((prev) => (prev === location.pathname ? null : location.pathname))
+            }
           >
             {isMenuOpen ? (
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12" /></svg>
@@ -97,7 +104,7 @@ export function AppShell({ children }: AppShellProps) {
         <nav id="sidebar-navigation" className={`sidebar-nav${isMenuOpen ? ' is-open' : ''}`}>
           <NavLink
             to="/dashboard"
-            onClick={() => setIsMenuOpen(false)}
+            onClick={() => setMenuOpenPath(null)}
             className={({ isActive }) =>
               `sidebar-link${isActive && location.hash !== '#trabajos' ? ' active' : ''}`
             }
@@ -106,7 +113,7 @@ export function AppShell({ children }: AppShellProps) {
           </NavLink>
           <NavLink
             to="/jobs"
-            onClick={() => setIsMenuOpen(false)}
+            onClick={() => setMenuOpenPath(null)}
             className={({ isActive }) => `sidebar-link${isActive || location.pathname.startsWith('/jobs/') ? ' active' : ''}`}
           >
             <NavIcon kind="work" />Trabajos
@@ -118,13 +125,13 @@ export function AppShell({ children }: AppShellProps) {
             <NavIcon kind="payments" />Cobros<span className="sidebar-soon">Próximo</span>
           </span> */}
           {isAdmin && (
-            <NavLink to="/admin" onClick={() => setIsMenuOpen(false)} className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
+            <NavLink to="/admin" onClick={() => setMenuOpenPath(null)} className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
               <NavIcon kind="admin" />Administración
             </NavLink>
           )}
           <NavLink
             to="/assistant"
-            onClick={() => setIsMenuOpen(false)}
+            onClick={() => setMenuOpenPath(null)}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
           >
             <NavIcon kind="assistant" />Asistente IA
@@ -133,7 +140,7 @@ export function AppShell({ children }: AppShellProps) {
 
         <div className="sidebar-spacer" />
         <div className="sidebar-bottom">
-          <NavLink to="/profile" onClick={() => setIsMenuOpen(false)} className={({ isActive }) => `sidebar-bottom-link${isActive ? ' active' : ''}`}>
+          <NavLink to="/profile" onClick={() => setMenuOpenPath(null)} className={({ isActive }) => `sidebar-bottom-link${isActive ? ' active' : ''}`}>
             <NavIcon kind="clients" />Mi perfil
           </NavLink>
           <button type="button" className="sidebar-logout" onClick={handleLogout}>
@@ -150,7 +157,11 @@ export function AppShell({ children }: AppShellProps) {
             Mi perfil
           </Link>
         </header>
-        <main className="app-content">{children}</main>
+        <main className="app-content">
+          <CurrentUserContext.Provider value={userContextValue}>
+            {children}
+          </CurrentUserContext.Provider>
+        </main>
       </div>
     </div>
   );

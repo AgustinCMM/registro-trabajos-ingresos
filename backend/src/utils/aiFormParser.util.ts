@@ -1,4 +1,4 @@
-import Groq from "groq-sdk";
+import { requestGroqJsonCompletion } from "./aiGroqClient.util";
 
 export type AiFormTarget = "job" | "workday" | "payment";
 
@@ -54,35 +54,7 @@ function buildSystemPrompt(target: AiFormTarget): string {
   ].join(" ");
 }
 
-// Extrae el primer bloque JSON si el modelo incluye texto adicional
-function extractJsonObject(rawContent: string): string {
-  const trimmed = rawContent.trim();
-  const start = trimmed.indexOf("{");
-  const end = trimmed.lastIndexOf("}");
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error("La respuesta de IA no contiene un JSON válido.");
-  }
-  return trimmed.slice(start, end + 1);
-}
-
 // Invoca Groq para convertir texto plano en campos estructurados del formulario
 export async function parseFormWithGroq(target: AiFormTarget, text: string): Promise<ParsedFormResult> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error("Falta GROQ_API_KEY en el entorno del servidor.");
-  }
-
-  const groq = new Groq({ apiKey });
-  const completion = await groq.chat.completions.create({
-    model: "openai/gpt-oss-20b",
-    temperature: 0,
-    messages: [
-      { role: "system", content: buildSystemPrompt(target) },
-      { role: "user", content: text },
-    ],
-  });
-
-  const content = completion.choices[0]?.message?.content ?? "";
-  const jsonText = extractJsonObject(content);
-  return JSON.parse(jsonText) as ParsedFormResult;
+  return requestGroqJsonCompletion<ParsedFormResult>(buildSystemPrompt(target), text);
 }

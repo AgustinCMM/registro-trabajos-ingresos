@@ -1,9 +1,10 @@
 // Valida y normaliza la interpretación por IA y la creación en lote de trabajos.
 
 import {
-  createJobWithChildrenRecord,
+  createBatchJobsWithChildrenRecord,
   requestParsedBatch,
   requestParsedForm,
+  type BatchJobCreateBundle,
 } from "../models/ai.model";
 import type {
   BatchJobType,
@@ -21,7 +22,7 @@ import type {
   ParsedWorkdayForm,
 } from "../utils/aiFormParser.util";
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MS_PER_MINUTE = 60 * 1000;
 const MIN_DURATION_MINUTES = 1;
 const MAX_DURATION_MINUTES = 1440;
 
@@ -36,6 +37,7 @@ export interface NormalizedBatchWorkdayInput {
   endTime: string | null;
   breakMinutes: number;
   description: string | null;
+  timezoneOffsetMinutes?: number | null;
 }
 
 export interface NormalizedBatchPaymentInput {
@@ -44,6 +46,7 @@ export interface NormalizedBatchPaymentInput {
   method: BatchPaymentMethod | null;
   date: string | null;
   notes: string | null;
+  timezoneOffsetMinutes?: number | null;
 }
 
 export interface NormalizedBatchJobInput {
@@ -132,30 +135,64 @@ function parseHoursMinutes(timeStr: string): { hours: number; minutes: number } 
   return { hours, minutes };
 }
 
-// Convierte fecha YYYY-MM-DD y hora HH:MM en Date aplicando +1 día si cruza medianoche
+function normalizeTimezoneOffset(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < -840 || value > 840) {
+    return null;
+  }
+  return value;
+}
+
+// Convierte fecha YYYY-MM-DD y hora HH:MM en Date respetando la zona horaria del cliente si se envía
 function buildDateTimeFromParts(
   dateStr: string,
   timeStr: string,
-  crossesMidnight: boolean
+  crossesMidnight: boolean,
+  timezoneOffsetMinutes: number | null = null
 ): Date {
   const parsedDate = parseYearMonthDay(dateStr);
   const parsedTime = parseHoursMinutes(timeStr);
   if (!parsedDate || !parsedTime) {
     return new Date();
   }
-  const result = new Date(
+
+  if (timezoneOffsetMinutes !== null) {
+    const utcMs = Date.UTC(
+      parsedDate.year,
+      parsedDate.month - 1,
+      parsedDate.day + (crossesMidnight ? 1 : 0),
+      parsedTime.hours,
+      parsedTime.minutes,
+      0,
+      0
+    );
+    return new Date(utcMs + timezoneOffsetMinutes * MS_PER_MINUTE);
+  }
+
+  return new Date(
     parsedDate.year,
     parsedDate.month - 1,
-    parsedDate.day,
+    parsedDate.day + (crossesMidnight ? 1 : 0),
     parsedTime.hours,
     parsedTime.minutes,
     0,
     0
   );
-  if (crossesMidnight) {
-    result.setTime(result.getTime() + MS_PER_DAY);
+}
+
+// Construye un Date al mediodía local (o UTC si no llega offset) para fechas sin hora
+function buildMiddayDate(
+  dateStr: string,
+  timezoneOffsetMinutes: number | null = null
+): Date | null {
+  const parsedDate = parseYearMonthDay(dateStr);
+  if (!parsedDate) {
+    return null;
   }
-  return result;
+  if (timezoneOffsetMinutes !== null) {
+    const utcMs = Date.UTC(parsedDate.year, parsedDate.month - 1, parsedDate.day, 12, 0, 0, 0);
+    return new Date(utcMs + timezoneOffsetMinutes * MS_PER_MINUTE);
+  }
+  return new Date(`${dateStr}T12:00:00`);
 }
 
 // Calcula la duración neta en minutos descontando descanso y contemplando cruce de medianoche
@@ -356,50 +393,75 @@ export async function applyBatchService(userId: string, jobsInput: unknown) {
         : "PROJECT";
 
     const rawWorkdays = Array.isArray(record.workdays) ? record.workdays : [];
-    const workdays = rawWorkdays.map((w) => {
-      const wObj = (w && typeof w === "object" ? w : {}) as ParsedBatchWorkday;
+    const workdays: NormalizedBatchWorkdayInput[] = rawWorkdays.map((w) => {
+      const wObj = (w && typeof w === "object" ? w : {}) as ParsedBatchWorkday & {
+        timezoneOffsetMinutes?: unknown;
+      };
       const breakVal = toNullableNumber(wObj.breakMinutes);
-      if (wObj.breakMinutes !== undefined && wObj.breakMinutes !== null && breakVal === null) {
-        throw createHttpError("El descanso de una jornada debe ser >= 0 minutos.", 400);
+      if (
+        wObj.breakMinutes !== undefined &&
+        wObj.breakMinutes !== null &&
+        (breakVal === null || !Number.isInteger(breakVal))
+      ) {
+        throw createHttpError("El descanso de una jornada debe ser un entero >= 0 minutos.", 400);
       }
-      return sanitizeBatchWorkday(wObj);
+      return {
+        ...sanitizeBatchWorkday(wObj),
+        timezoneOffsetMinutes: normalizeTimezoneOffset(wObj.timezoneOffsetMinutes),
+      };
     });
 
     const rawPayments = Array.isArray(record.payments) ? record.payments : [];
-    const payments = rawPayments.map((p) => {
-      const pObj = (p && typeof p === "object" ? p : {}) as ParsedBatchPayment;
+    const payments: NormalizedBatchPaymentInput[] = rawPayments.map((p) => {
+      const pObj = (p && typeof p === "object" ? p : {}) as ParsedBatchPayment & {
+        timezoneOffsetMinutes?: unknown;
+      };
       const amountVal = toNullableNumber(pObj.amount);
       if (pObj.amount !== undefined && pObj.amount !== null && amountVal === null) {
         throw createHttpError("El importe de un cobro debe ser válido y >= 0.", 400);
       }
-      return sanitizeBatchPayment(pObj);
+      return {
+        ...sanitizeBatchPayment(pObj),
+        timezoneOffsetMinutes: normalizeTimezoneOffset(pObj.timezoneOffsetMinutes),
+      };
     });
+
+    const expectedIncomeVal = toNullableNumber(record.expectedIncome);
+    if (record.expectedIncome !== undefined && record.expectedIncome !== null && expectedIncomeVal === null) {
+      throw createHttpError("El ingreso acordado debe ser válido y >= 0.", 400);
+    }
+
+    const hourlyRateVal = toNullableNumber(record.hourlyRate);
+    if (record.hourlyRate !== undefined && record.hourlyRate !== null && hourlyRateVal === null) {
+      throw createHttpError("La tarifa por hora debe ser válida y >= 0.", 400);
+    }
 
     normalizedJobs.push({
       title,
       type,
       clientName: toNullableString(record.clientName),
-      expectedIncome: toNullableNumber(record.expectedIncome),
-      hourlyRate: toNullableNumber(record.hourlyRate),
+      expectedIncome: expectedIncomeVal,
+      hourlyRate: hourlyRateVal,
       notes: toNullableString(record.notes),
       workdays,
       payments,
     });
   }
 
-  const createdJobs = [];
-
-  for (const jobItem of normalizedJobs) {
-    const workdaysToCreate = jobItem.workdays.map((w) => {
+  const bundles: BatchJobCreateBundle[] = normalizedJobs.map((jobItem) => {
+    const workdaysData = jobItem.workdays.map((w) => {
       const duration = computeWorkdayDuration(w.startTime, w.endTime, w.breakMinutes);
       const baseDate = w.workDate ?? null;
       const dateForTimes = baseDate ?? new Date().toISOString().slice(0, 10);
+      const tzOffset = w.timezoneOffsetMinutes ?? null;
 
       return {
-        workDate: baseDate ? new Date(`${baseDate}T12:00:00`) : null,
-        startTime: w.startTime ? buildDateTimeFromParts(dateForTimes, w.startTime, false) : null,
+        workDate: baseDate ? buildMiddayDate(baseDate, tzOffset) : null,
+        startTime: w.startTime
+          ? buildDateTimeFromParts(dateForTimes, w.startTime, false, tzOffset)
+          : null,
         endTime: w.endTime
-          ? buildDateTimeFromParts(dateForTimes, w.endTime, duration.crossesMidnight)
+          ? buildDateTimeFromParts(dateForTimes, w.endTime, duration.crossesMidnight, tzOffset)
           : null,
         breakMinutes: w.breakMinutes,
         minutes: duration.minutes,
@@ -408,9 +470,10 @@ export async function applyBatchService(userId: string, jobsInput: unknown) {
       };
     });
 
-    const paymentsToCreate = jobItem.payments.map((p) => {
+    const paymentsData = jobItem.payments.map((p) => {
       const isIncomplete = p.amount === null || p.amount <= 0;
-      const isoDate = p.date ? new Date(`${p.date}T12:00:00`) : null;
+      const tzOffset = p.timezoneOffsetMinutes ?? null;
+      const isoDate = p.date ? buildMiddayDate(p.date, tzOffset) : null;
 
       return {
         amount: p.amount,
@@ -423,8 +486,8 @@ export async function applyBatchService(userId: string, jobsInput: unknown) {
       };
     });
 
-    const created = await createJobWithChildrenRecord(
-      {
+    return {
+      jobData: {
         userId,
         title: jobItem.title,
         type: jobItem.type,
@@ -433,12 +496,12 @@ export async function applyBatchService(userId: string, jobsInput: unknown) {
         hourlyRate: jobItem.hourlyRate,
         notes: jobItem.notes,
       },
-      workdaysToCreate,
-      paymentsToCreate
-    );
+      workdaysData,
+      paymentsData,
+    };
+  });
 
-    createdJobs.push(created);
-  }
+  const createdJobs = await createBatchJobsWithChildrenRecord(bundles);
 
   return {
     createdCount: createdJobs.length,

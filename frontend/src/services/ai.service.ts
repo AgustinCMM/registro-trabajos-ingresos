@@ -89,10 +89,34 @@ export async function parseBatchWithAiService(text: string): Promise<BatchJobDra
   return data.jobs ?? [];
 }
 
+// Calcula el desfase horario local (en minutos respecto a UTC) para preservar la hora del usuario
+function getLocalTimezoneOffsetMinutes(dateStr: string | null, timeStr?: string | null): number {
+  if (dateStr) {
+    const timePart = timeStr ?? '12:00';
+    const localDate = new Date(`${dateStr}T${timePart}:00`);
+    if (!Number.isNaN(localDate.getTime())) {
+      return localDate.getTimezoneOffset();
+    }
+  }
+  return new Date().getTimezoneOffset();
+}
+
 // Guarda el lote de trabajos, jornadas y cobros revisado por el usuario
 export async function applyBatchWithAiService(jobs: BatchJobDraft[]): Promise<ApplyBatchResponse> {
+  const payloadJobs = jobs.map((job) => ({
+    ...job,
+    workdays: job.workdays.map((workday) => ({
+      ...workday,
+      timezoneOffsetMinutes: getLocalTimezoneOffsetMinutes(workday.workDate, workday.startTime),
+    })),
+    payments: job.payments.map((payment) => ({
+      ...payment,
+      timezoneOffsetMinutes: getLocalTimezoneOffsetMinutes(payment.date),
+    })),
+  }));
+
   return apiRequest<ApplyBatchResponse>('/ai/apply-batch', {
     method: 'POST',
-    body: JSON.stringify({ jobs }),
+    body: JSON.stringify({ jobs: payloadJobs }),
   });
 }

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createWorkdayService, updateWorkdayService } from '../services/workday.service';
 import type { ParsedWorkdayFields } from '../services/ai.service';
 import type { CreateWorkdayPayload, UpdateWorkdayPayload, WorkdayItem } from '../types/rendimium.types';
@@ -39,25 +39,19 @@ function todayInputValue(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-// Modal para crear o editar una jornada con autocompletado por IA
-export function WorkdayFormModal({ isOpen, jobId, workday, onClose, onSaved }: WorkdayFormModalProps) {
-  const [workDate, setWorkDate] = useState('');
-  const [startTime, setStartTime] = useState('');
-  const [endTime, setEndTime] = useState('');
-  const [breakMinutes, setBreakMinutes] = useState('0');
-  const [description, setDescription] = useState('');
+function WorkdayFormModalContent({
+  jobId,
+  workday,
+  onClose,
+  onSaved,
+}: Omit<WorkdayFormModalProps, 'isOpen'>) {
+  const [workDate, setWorkDate] = useState(dateInputValue(workday?.workDate ?? null));
+  const [startTime, setStartTime] = useState(timeInputValue(workday?.startTime ?? null));
+  const [endTime, setEndTime] = useState(timeInputValue(workday?.endTime ?? null));
+  const [breakMinutes, setBreakMinutes] = useState(String(workday?.breakMinutes ?? 0));
+  const [description, setDescription] = useState(workday?.description ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setWorkDate(dateInputValue(workday?.workDate ?? null));
-    setStartTime(timeInputValue(workday?.startTime ?? null));
-    setEndTime(timeInputValue(workday?.endTime ?? null));
-    setBreakMinutes(String(workday?.breakMinutes ?? 0));
-    setDescription(workday?.description ?? '');
-    setError(null);
-  }, [isOpen, workday]);
 
   // Aplica los campos extraídos del texto plano para actualizar también la vista previa de duración
   function handleApplyAiFields(fields: ParsedWorkdayFields) {
@@ -118,8 +112,6 @@ export function WorkdayFormModal({ isOpen, jobId, workday, onClose, onSaved }: W
     }
   }
 
-  if (!isOpen) return null;
-
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !saving) onClose();
@@ -169,5 +161,19 @@ export function WorkdayFormModal({ isOpen, jobId, workday, onClose, onSaved }: W
         </form>
       </section>
     </div>
+  );
+}
+
+// Modal para crear o editar una jornada con autocompletado por IA
+export function WorkdayFormModal({ isOpen, jobId, workday, onClose, onSaved }: WorkdayFormModalProps) {
+  if (!isOpen) return null;
+  return (
+    <WorkdayFormModalContent
+      key={workday?.id ?? 'new-workday'}
+      jobId={jobId}
+      workday={workday}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
   );
 }

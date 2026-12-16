@@ -9,7 +9,6 @@ import { WorkdaysSection } from './WorkdaysSection';
 import { UiIcon } from './UiIcon';
 import {
   deleteJobService,
-  getJobsService,
   getJobByIdService,
   updateJobService,
 } from '../services/job.service';
@@ -43,8 +42,9 @@ export function JobDetailPage() {
   const loadJob = useCallback(async () => {
     if (!slug) return;
     try {
+      const loadedJob = await getJobByIdService(slug);
       setError(null);
-      setJob(await getJobByIdService(slug));
+      setJob(loadedJob);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Error al cargar el trabajo.');
     } finally {
@@ -53,8 +53,27 @@ export function JobDetailPage() {
   }, [slug]);
 
   useEffect(() => {
-    void loadJob();
-  }, [loadJob]);
+    if (!slug) return;
+    let isMounted = true;
+
+    getJobByIdService(slug)
+      .then((loadedJob) => {
+        if (!isMounted) return;
+        setError(null);
+        setJob(loadedJob);
+      })
+      .catch((loadError: unknown) => {
+        if (!isMounted) return;
+        setError(loadError instanceof Error ? loadError.message : 'Error al cargar el trabajo.');
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [slug]);
 
   async function handleToggleStatus() {
     if (!job) return;
@@ -84,11 +103,9 @@ export function JobDetailPage() {
   }
 
   async function refreshAfterJobSave(savedJob: JobItem) {
-    const jobs = await getJobsService();
-    const latestJob = jobs.find((item) => item.id === savedJob.id) ?? savedJob;
-    setJob(latestJob);
+    setJob(savedJob);
     setIsJobModalOpen(false);
-    navigate(latestJob.detailPath, { replace: true });
+    navigate(savedJob.detailPath, { replace: true });
   }
 
   if (loading) return <div className="surface-card loading-state" role="status">Cargando trabajo…</div>;
@@ -132,6 +149,9 @@ export function JobDetailPage() {
             <span className={`status-badge ${job.status === 'COMPLETED' ? 'status-complete' : 'status-pending'}`}>
               {job.status === 'COMPLETED' ? 'Completo' : 'Pendiente'}
             </span>
+            {job.hasPendingData && (
+              <span className="status-badge status-pending">Datos por completar</span>
+            )}
             <button
               type="button"
               className="button button-status-toggle"

@@ -1,4 +1,10 @@
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:3000")
+  .trim()
+  .replace(/\/$/, "");
+
+export interface ApiRequestOptions extends RequestInit {
+  auth?: boolean;
+}
 
 function getAuthToken(): string | null {
   return localStorage.getItem("token");
@@ -6,21 +12,25 @@ function getAuthToken(): string | null {
 
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: ApiRequestOptions = {}
 ): Promise<T> {
-  const token = getAuthToken();
-  const headers = new Headers(options.headers);
+  const { auth = true, ...fetchOptions } = options;
+  const headers = new Headers(fetchOptions.headers);
 
-  if (!headers.has("Content-Type") && options.body) {
+  if (!headers.has("Content-Type") && fetchOptions.body) {
     headers.set("Content-Type", "application/json");
   }
 
-  if (token) {
+  if (auth) {
+    const token = getAuthToken();
+    if (!token) {
+      throw new Error("Sesión no iniciada");
+    }
     headers.set("Authorization", `Bearer ${token}`);
   }
 
   const response = await fetch(`${API_URL}${path}`, {
-    ...options,
+    ...fetchOptions,
     headers,
   });
 

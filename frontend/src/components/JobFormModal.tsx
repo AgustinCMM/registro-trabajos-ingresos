@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createJobService, updateJobService } from '../services/job.service';
 import type { ParsedJobFields } from '../services/ai.service';
 import type { JobItem, JobType } from '../types/rendimium.types';
@@ -12,27 +12,23 @@ interface JobFormModalProps {
   job?: JobItem;
 }
 
-// Modal para crear o editar un trabajo con soporte de autocompletado por IA
-export function JobFormModal({ isOpen, onClose, onSaved, job }: JobFormModalProps) {
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState<JobType>('PROJECT');
-  const [clientName, setClientName] = useState('');
-  const [expectedIncome, setExpectedIncome] = useState('');
-  const [hourlyRate, setHourlyRate] = useState('');
-  const [notes, setNotes] = useState('');
+function JobFormModalContent({
+  onClose,
+  onSaved,
+  job,
+}: Omit<JobFormModalProps, 'isOpen'>) {
+  const [title, setTitle] = useState(job?.title ?? '');
+  const [type, setType] = useState<JobType>(job?.type ?? 'PROJECT');
+  const [clientName, setClientName] = useState(job?.clientName ?? '');
+  const [expectedIncome, setExpectedIncome] = useState(
+    job?.expectedIncome == null ? '' : String(job.expectedIncome)
+  );
+  const [hourlyRate, setHourlyRate] = useState(
+    job?.hourlyRate == null ? '' : String(job.hourlyRate)
+  );
+  const [notes, setNotes] = useState(job?.notes ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setTitle(job?.title ?? '');
-    setType(job?.type ?? 'PROJECT');
-    setClientName(job?.clientName ?? '');
-    setExpectedIncome(job?.expectedIncome == null ? '' : String(job.expectedIncome));
-    setHourlyRate(job?.hourlyRate == null ? '' : String(job.hourlyRate));
-    setNotes(job?.notes ?? '');
-    setError(null);
-  }, [isOpen, job]);
 
   // Aplica únicamente los campos detectados por el asistente sin borrar otros valores
   function handleApplyAiFields(fields: ParsedJobFields) {
@@ -90,8 +86,6 @@ export function JobFormModal({ isOpen, onClose, onSaved, job }: JobFormModalProp
     }
   }
 
-  if (!isOpen) return null;
-
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !saving) onClose();
@@ -147,5 +141,18 @@ export function JobFormModal({ isOpen, onClose, onSaved, job }: JobFormModalProp
         </form>
       </section>
     </div>
+  );
+}
+
+// Modal para crear o editar un trabajo con soporte de autocompletado por IA
+export function JobFormModal({ isOpen, onClose, onSaved, job }: JobFormModalProps) {
+  if (!isOpen) return null;
+  return (
+    <JobFormModalContent
+      key={job?.id ?? 'new-job'}
+      onClose={onClose}
+      onSaved={onSaved}
+      job={job}
+    />
   );
 }

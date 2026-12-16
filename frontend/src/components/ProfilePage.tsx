@@ -1,39 +1,23 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  getCurrentUserRequest,
-  updateProfileRequest,
-  logoutRequest,
-} from '../services/user.service';
-import type { UpdateProfilePayload } from '../types/auth.types';
+import { useState } from 'react';
+import { updateProfileRequest } from '../services/user.service';
+import { useCurrentUser } from '../context/currentUserContext';
+import type { UpdateProfilePayload, User } from '../types/auth.types';
 import { MIN_PASSWORD_LENGTH, PASSWORD_MIN_LENGTH_MESSAGE } from '../constants/password';
 
-export function ProfilePage() {
-  const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
+function ProfileForm({
+  user,
+  onUpdated,
+}: {
+  user: User;
+  onUpdated: (updated: User) => void;
+}) {
+  const [name, setName] = useState(user.name);
+  const [username, setUsername] = useState(user.username);
+  const [email, setEmail] = useState(user.email);
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'USER' | 'ADMIN'>('USER');
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-
-  useEffect(() => {
-    getCurrentUserRequest()
-      .then((user) => {
-        setName(user.name);
-        setUsername(user.username);
-        setEmail(user.email);
-        setRole(user.role);
-      })
-      .catch(() => {
-        logoutRequest();
-        navigate('/login');
-      })
-      .finally(() => setLoading(false));
-  }, [navigate]);
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -46,6 +30,7 @@ export function ProfilePage() {
       if (password.trim() !== '') payload.password = password;
 
       const updatedUser = await updateProfileRequest(payload);
+      onUpdated(updatedUser);
       setName(updatedUser.name);
       setUsername(updatedUser.username);
       setEmail(updatedUser.email);
@@ -58,10 +43,6 @@ export function ProfilePage() {
     }
   };
 
-  if (loading) {
-    return <div className="surface-card loading-state" role="status">Cargando los datos del perfil…</div>;
-  }
-
   return (
     <div className="profile-layout">
       <header className="page-heading">
@@ -71,7 +52,7 @@ export function ProfilePage() {
       </header>
 
       <section className="surface-card section-card">
-        <span className="profile-role">Rol de cuenta: {role === 'ADMIN' ? 'Administrador' : 'Usuario'}</span>
+        <span className="profile-role">Rol de cuenta: {user.role === 'ADMIN' ? 'Administrador' : 'Usuario'}</span>
 
         {error && <p className="feedback feedback-error" role="alert">{error}</p>}
         {success && <p className="feedback feedback-success" role="status">{success}</p>}
@@ -113,4 +94,14 @@ export function ProfilePage() {
       </section>
     </div>
   );
+}
+
+export function ProfilePage() {
+  const { currentUser, setCurrentUser } = useCurrentUser();
+
+  if (!currentUser) {
+    return <div className="surface-card loading-state" role="status">Cargando los datos del perfil…</div>;
+  }
+
+  return <ProfileForm key={currentUser.id} user={currentUser} onUpdated={setCurrentUser} />;
 }

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createPaymentService, updatePaymentService } from '../services/payment.service';
 import type { ParsedPaymentFields } from '../services/ai.service';
 import type { CreatePaymentPayload, PaymentItem, PaymentMethod, PaymentStatus, UpdatePaymentPayload } from '../types/rendimium.types';
@@ -24,25 +24,23 @@ function localDateToIso(value: string): string {
   return new Date(`${value}T12:00:00`).toISOString();
 }
 
-// Modal para crear o editar un cobro con autocompletado por IA
-export function PaymentFormModal({ isOpen, jobId, payment, onClose, onSaved }: PaymentFormModalProps) {
-  const [amount, setAmount] = useState('');
-  const [status, setStatus] = useState<PaymentStatus>('PAID');
-  const [method, setMethod] = useState<PaymentMethod | ''>('');
-  const [date, setDate] = useState('');
-  const [notes, setNotes] = useState('');
+function PaymentFormModalContent({
+  jobId,
+  payment,
+  onClose,
+  onSaved,
+}: Omit<PaymentFormModalProps, 'isOpen'>) {
+  const [amount, setAmount] = useState(
+    payment?.amount == null ? '' : String(payment.amount)
+  );
+  const [status, setStatus] = useState<PaymentStatus>(payment?.status ?? 'PAID');
+  const [method, setMethod] = useState<PaymentMethod | ''>(payment?.method ?? '');
+  const [date, setDate] = useState(
+    dateInputValue(payment?.paidAt ?? payment?.dueDate ?? null)
+  );
+  const [notes, setNotes] = useState(payment?.notes ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setAmount(payment?.amount == null ? '' : String(payment.amount));
-    setStatus(payment?.status ?? 'PAID');
-    setMethod(payment?.method ?? '');
-    setDate(dateInputValue(payment?.paidAt ?? payment?.dueDate ?? null));
-    setNotes(payment?.notes ?? '');
-    setError(null);
-  }, [isOpen, payment]);
 
   // Aplica los campos detectados por el asistente sin sobrescribir campos ausentes
   function handleApplyAiFields(fields: ParsedPaymentFields) {
@@ -95,7 +93,6 @@ export function PaymentFormModal({ isOpen, jobId, payment, onClose, onSaved }: P
     }
   }
 
-  if (!isOpen) return null;
   const dateLabel = status === 'PENDING' ? 'Fecha prevista (opcional)' : status === 'PAID' ? 'Fecha del cobro (opcional)' : 'Fecha (opcional)';
 
   return (
@@ -152,5 +149,19 @@ export function PaymentFormModal({ isOpen, jobId, payment, onClose, onSaved }: P
         </form>
       </section>
     </div>
+  );
+}
+
+// Modal para crear o editar un cobro con autocompletado por IA
+export function PaymentFormModal({ isOpen, jobId, payment, onClose, onSaved }: PaymentFormModalProps) {
+  if (!isOpen) return null;
+  return (
+    <PaymentFormModalContent
+      key={payment?.id ?? 'new-payment'}
+      jobId={jobId}
+      payment={payment}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
   );
 }

@@ -1,5 +1,5 @@
 import type { Response, NextFunction } from "express";
-import type { AuthRequest } from "./token.middleware.js";
+import type { AuthRequest } from "./token.middleware";
 
 // Middleware parametrizable: permite exigir uno o varios roles (ej. checkRole(["ADMIN"]))
 export function checkRole(allowedRoles: Array<"USER" | "ADMIN">) {

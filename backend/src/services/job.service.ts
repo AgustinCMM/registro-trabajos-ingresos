@@ -17,6 +17,9 @@ import {
   type WorkdayMetricInput,
 } from "../utils/metrics.util";
 
+const VALID_JOB_TYPES = ["EVENT", "PROJECT", "EMPLOYMENT", "SERVICE"] as const;
+const VALID_JOB_STATUSES = ["ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED"] as const;
+
 export interface CreateJobInput {
   title: string;
   type?: "EVENT" | "PROJECT" | "EMPLOYMENT" | "SERVICE";
@@ -142,24 +145,30 @@ export async function listJobsForDashboardService(userId: string) {
 // Obtiene el detalle completo de un trabajo para la vista de edición/gestión
 export async function getJobDetailService(identifier: string, userId: string) {
   try {
-    let job = await jobModel.findJobByIdAndUserId(identifier, userId);
-    let slug: string | undefined;
-    if (!job) {
-      const allJobs = await jobModel.findJobsWithRelationsByUserId(userId);
-      const slugs = getJobDetailSlugs(allJobs);
-      job = allJobs.find((candidate) => slugs.get(candidate.id) === identifier) ?? null;
-      if (job) slug = slugs.get(job.id);
-    } else {
-      const allJobs = await jobModel.findJobsWithRelationsByUserId(userId);
-      slug = getJobDetailSlugs(allJobs).get(job.id);
+    const allJobs = await jobModel.findJobsByUserId(userId);
+    const slugs = getJobDetailSlugs(allJobs);
+
+    const directJob = await jobModel.findJobByIdAndUserId(identifier, userId);
+    if (directJob) {
+      return {
+        status: 200,
+        job: formatJobPayload(directJob, slugs.get(directJob.id)),
+      };
     }
-    if (!job) {
+
+    const matchedBySlug = allJobs.find((candidate) => slugs.get(candidate.id) === identifier);
+    if (!matchedBySlug) {
+      return { status: 404, message: "Trabajo no encontrado" };
+    }
+
+    const jobWithRelations = await jobModel.findJobByIdAndUserId(matchedBySlug.id, userId);
+    if (!jobWithRelations) {
       return { status: 404, message: "Trabajo no encontrado" };
     }
 
     return {
       status: 200,
-      job: formatJobPayload(job, slug),
+      job: formatJobPayload(jobWithRelations, slugs.get(jobWithRelations.id)),
     };
   } catch (err) {
     console.error("Error en getJobDetailService:", err);
@@ -175,9 +184,16 @@ export async function createJobService(userId: string, input: CreateJobInput) {
 
   if (
     input.type !== undefined &&
-    !["EVENT", "PROJECT", "EMPLOYMENT", "SERVICE"].includes(input.type)
+    !VALID_JOB_TYPES.includes(input.type)
   ) {
     return { status: 400, message: "El tipo de trabajo no es válido" };
+  }
+
+  if (
+    input.status !== undefined &&
+    !VALID_JOB_STATUSES.includes(input.status)
+  ) {
+    return { status: 400, message: "El estado del trabajo no es válido" };
   }
 
   const hourlyRate =
@@ -185,14 +201,18 @@ export async function createJobService(userId: string, input: CreateJobInput) {
   const expectedIncome =
     input.expectedIncome !== undefined ? toSafeNumber(input.expectedIncome) : null;
 
-  if (input.hourlyRate !== undefined && input.hourlyRate !== null && hourlyRate === null) {
+  if (
+    input.hourlyRate !== undefined &&
+    input.hourlyRate !== null &&
+    (hourlyRate === null || hourlyRate < 0)
+  ) {
     return { status: 400, message: "La tarifa horaria no es válida" };
   }
 
   if (
     input.expectedIncome !== undefined &&
     input.expectedIncome !== null &&
-    expectedIncome === null
+    (expectedIncome === null || expectedIncome < 0)
   ) {
     return { status: 400, message: "El ingreso esperado no es válido" };
   }
@@ -210,9 +230,12 @@ export async function createJobService(userId: string, input: CreateJobInput) {
       notes: input.notes?.trim() || null,
     });
 
+    const allJobs = await jobModel.findJobsByUserId(userId);
+    const slug = getJobDetailSlugs(allJobs).get(created.id);
+
     return {
       status: 201,
-      job: formatJobPayload(created),
+      job: formatJobPayload(created, slug),
     };
   } catch (err) {
     console.error("Error en createJobService:", err);
@@ -232,7 +255,7 @@ export async function updateJobService(jobId: string, userId: string, input: Upd
     dataToUpdate.title = input.title.trim();
   }
   if (input.type !== undefined) {
-    if (!["EVENT", "PROJECT", "EMPLOYMENT", "SERVICE"].includes(input.type)) {
+    if (!VALID_JOB_TYPES.includes(input.type)) {
       return { status: 400, message: "El tipo de trabajo no es válido" };
     }
     dataToUpdate.type = input.type;
@@ -242,19 +265,22 @@ export async function updateJobService(jobId: string, userId: string, input: Upd
   }
   if (input.hourlyRate !== undefined) {
     const parsedRate = toSafeNumber(input.hourlyRate);
-    if (input.hourlyRate !== null && parsedRate === null) {
+    if (input.hourlyRate !== null && (parsedRate === null || parsedRate < 0)) {
       return { status: 400, message: "La tarifa horaria no es válida" };
     }
     dataToUpdate.hourlyRate = parsedRate;
   }
   if (input.expectedIncome !== undefined) {
     const parsedExpected = toSafeNumber(input.expectedIncome);
-    if (input.expectedIncome !== null && parsedExpected === null) {
+    if (input.expectedIncome !== null && (parsedExpected === null || parsedExpected < 0)) {
       return { status: 400, message: "El ingreso esperado no es válido" };
     }
     dataToUpdate.expectedIncome = parsedExpected;
   }
   if (input.status !== undefined) {
+    if (!VALID_JOB_STATUSES.includes(input.status)) {
+      return { status: 400, message: "El estado del trabajo no es válido" };
+    }
     dataToUpdate.status = input.status;
   }
   if (input.notes !== undefined) {
@@ -268,11 +294,15 @@ export async function updateJobService(jobId: string, userId: string, input: Upd
     }
 
     await syncJobPendingData(jobId, userId);
-    const refreshed = await jobModel.findJobByIdAndUserId(jobId, userId);
+    const [refreshed, allJobs] = await Promise.all([
+      jobModel.findJobByIdAndUserId(jobId, userId),
+      jobModel.findJobsByUserId(userId),
+    ]);
+    const slug = getJobDetailSlugs(allJobs).get(jobId);
 
     return {
       status: 200,
-      job: refreshed ? formatJobPayload(refreshed) : formatJobPayload(updated),
+      job: refreshed ? formatJobPayload(refreshed, slug) : formatJobPayload(updated, slug),
     };
   } catch (err) {
     console.error("Error en updateJobService:", err);

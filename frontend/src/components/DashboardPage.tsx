@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getJobsService } from '../services/job.service';
 import { JobFormModal } from './JobFormModal';
-import { getCurrentUserRequest, logoutRequest } from '../services/user.service';
+import { useCurrentUser } from '../context/currentUserContext';
 import type { JobItem, JobType } from '../types/rendimium.types';
-import type { User } from '../types/auth.types';
 import { formatHoursAsHoursAndMinutes } from '../utils/time.util';
 import { UiIcon } from './UiIcon';
 
@@ -69,7 +68,7 @@ interface DashboardPageProps {
 
 export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
   const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
+  const { currentUser: user } = useCurrentUser();
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -114,32 +113,28 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
     return () => observer.disconnect();
   }, [jobs.length, jobsOnly]);
 
-  async function loadDashboardData() {
-    try {
-      setError(null);
-      const userData = await getCurrentUserRequest();
-      setUser(userData);
-    } catch {
-      logoutRequest();
-      navigate('/login');
-      return;
-    }
-
-    try {
-      const jobsData = await getJobsService();
-      setJobs(jobsData);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error desconocido';
-      setError(`No se pudieron cargar los trabajos: ${message}. La sesión sigue activa.`);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
-    void loadDashboardData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigate]);
+    let isMounted = true;
+
+    getJobsService()
+      .then((jobsData) => {
+        if (!isMounted) return;
+        setError(null);
+        setJobs(jobsData);
+      })
+      .catch((err: unknown) => {
+        if (!isMounted) return;
+        const message = err instanceof Error ? err.message : 'Error desconocido';
+        setError(`No se pudieron cargar los trabajos: ${message}. La sesión sigue activa.`);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const monthlySummary = useMemo<MonthlySummaryBucket[]>(() => {
     const buckets = new Map<string, MonthlySummaryBucket>();

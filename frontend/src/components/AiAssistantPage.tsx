@@ -182,13 +182,15 @@ export function AiAssistantPage() {
         return job.hourlyRate * workedMinutes / 60;
       });
       const availableAmounts = estimatedAmounts.filter((amount): amount is number => amount !== null);
+      const workdaysCount = draftJobs.reduce((total, job) => total + job.workdays.length, 0);
+      const paymentsCount = draftJobs.reduce((total, job) => total + job.payments.length, 0);
       setDraftJobs([]);
       setPromptText('');
       setSavedSummary({
         createdCount: response.createdCount,
         clients,
-        workdaysCount: draftJobs.reduce((total, job) => total + job.workdays.length, 0),
-        paymentsCount: draftJobs.reduce((total, job) => total + job.payments.length, 0),
+        workdaysCount,
+        paymentsCount,
         expectedTotal: availableAmounts.length
           ? Number(availableAmounts.reduce((total, amount) => total + amount, 0).toFixed(2))
           : null,

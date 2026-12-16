@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  getCurrentUserRequest,
   getAllUsersRequest,
   updateUserRoleRequest,
   updateUserStatusRequest,
-  logoutRequest,
 } from '../services/user.service';
+import { useCurrentUser } from '../context/currentUserContext';
 import type { User } from '../types/auth.types';
 import { UiIcon } from './UiIcon';
 
@@ -16,8 +15,8 @@ type SortDirection = 'asc' | 'desc';
 
 export function AdminPage() {
   const navigate = useNavigate();
+  const { currentUser } = useCurrentUser();
 
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
@@ -29,30 +28,35 @@ export function AdminPage() {
   const [sortField, setSortField] = useState<SortField>('email');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
-  // Verifica sesión y rol real en el backend antes de consultar todos los usuarios
+  // Verifica rol real recibido del backend antes de consultar todos los usuarios
   useEffect(() => {
-    async function loadAdminData() {
-      try {
-        const me = await getCurrentUserRequest();
-        setCurrentUser(me);
+    if (!currentUser) return;
 
-        if (me.role !== 'ADMIN') {
-          navigate('/dashboard', { replace: true });
-          return;
-        }
-
-        const list = await getAllUsersRequest();
-        setUsers(list);
-      } catch {
-        logoutRequest();
-        navigate('/login', { replace: true });
-      } finally {
-        setLoading(false);
-      }
+    if (currentUser.role !== 'ADMIN') {
+      navigate('/dashboard', { replace: true });
+      return;
     }
 
-    loadAdminData();
-  }, [navigate]);
+    let isMounted = true;
+
+    getAllUsersRequest()
+      .then((list) => {
+        if (!isMounted) return;
+        setError(null);
+        setUsers(list);
+      })
+      .catch((err: unknown) => {
+        if (!isMounted) return;
+        setError(err instanceof Error ? err.message : 'No se pudieron obtener los usuarios.');
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [currentUser, navigate]);
 
   // Alterna entre USER y ADMIN en el backend
   const handleToggleRole = async (target: User) => {
