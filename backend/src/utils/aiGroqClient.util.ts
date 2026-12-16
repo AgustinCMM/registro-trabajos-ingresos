@@ -64,13 +64,22 @@ export async function requestGroqJsonCompletion<T>(
   const completion = await groq.chat.completions.create({
     model: DEFAULT_GROQ_MODEL,
     temperature: 0,
+    max_completion_tokens: 8192,
+    response_format: { type: "json_object" },
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userText },
     ],
   });
 
-  const content = completion.choices[0]?.message?.content ?? "";
+  const choice = completion.choices[0];
+  if (choice?.finish_reason === "length") {
+    throw new Error(
+      "La respuesta de IA excedió el límite de longitud. Prueba a dividir la instrucción en menos jornadas."
+    );
+  }
+
+  const content = choice?.message?.content ?? "";
   const jsonText = extractJsonObject(content);
   return JSON.parse(jsonText) as T;
 }

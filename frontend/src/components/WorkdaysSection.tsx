@@ -89,7 +89,7 @@ export function WorkdaysSection({ workdays, jobId, onAdd, onUpdated }: WorkdaysS
           ))}
         </ul>
       )}
-      <p className="section-caption records-footnote">Las jornadas sin horario completo no suman horas.</p>
+      {/* <p className="section-caption records-footnote">Las jornadas sin horario completo no suman horas.</p> */}
 
       <WorkdayFormModal isOpen={Boolean(editing)} jobId={jobId} workday={editing ?? undefined} onClose={() => setEditing(null)} onSaved={onUpdated} />
       <ConfirmationModal isOpen={Boolean(deleteTarget)} title="Eliminar jornada" message={deleteTarget ? `¿Querés eliminar la jornada del ${formatDate(deleteTarget.workDate)}? Esta acción no se puede deshacer.` : ''} isBusy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={() => void handleDelete()} />
