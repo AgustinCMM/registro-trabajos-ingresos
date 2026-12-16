@@ -53,6 +53,7 @@ export interface SecondaryJobMetrics {
   pendingPaymentsAmount: number;
   remainingExpectedIncome: number | null;
   estimatedHourlyYield: number | null;
+  expectedIncomeFromHourlyRate: number | null;
 }
 
 const MINUTES_PER_DAY = 24 * 60;
@@ -196,12 +197,13 @@ export function calculatePrimaryMetrics(
 }
 
 export function calculateSecondaryMetrics(
-  job: Pick<JobMetricInput, "expectedIncome">,
+  job: Pick<JobMetricInput, "expectedIncome" | "hourlyRate">,
   _workdays: WorkdayMetricInput[] = [],
   payments: PaymentMetricInput[] = [],
   primary: PrimaryJobMetrics
 ): SecondaryJobMetrics {
   const expectedIncome = toSafeNumber(job.expectedIncome);
+  const hourlyRate = toSafeNumber(job.hourlyRate);
 
   const pendingPaymentsAmountNumber = payments.reduce((acc: number, payment: PaymentMetricInput) => {
     if (payment.status !== "PENDING") {
@@ -224,11 +226,17 @@ export function calculateSecondaryMetrics(
       ? Number((expectedIncome / primary.workedHours).toFixed(2))
       : null;
 
+  const expectedIncomeFromHourlyRate =
+    hourlyRate !== null
+      ? Number((hourlyRate * primary.workedMinutes / 60).toFixed(2))
+      : null;
+
   return {
     expectedIncome,
     pendingPaymentsAmount,
     remainingExpectedIncome,
     estimatedHourlyYield,
+    expectedIncomeFromHourlyRate,
   };
 }
 

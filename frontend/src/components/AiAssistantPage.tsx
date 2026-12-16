@@ -12,6 +12,15 @@ import {
   type BatchPaymentStatus,
 } from '../services/ai.service';
 import { formatMinutesAsHoursAndMinutes } from '../utils/time.util';
+import { UiIcon } from './UiIcon';
+
+interface SavedBatchSummary {
+  createdCount: number;
+  clients: string[];
+  workdaysCount: number;
+  paymentsCount: number;
+  expectedTotal: number | null;
+}
 
 // Calcula duración neta con cruce de medianoche para mostrar estado en la vista previa
 function previewWorkday(startTime: string | null, endTime: string | null, breakMinutes: number) {
@@ -39,12 +48,12 @@ export function AiAssistantPage() {
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [savedSummary, setSavedSummary] = useState<SavedBatchSummary | null>(null);
 
   async function handleInterpret(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setSuccessMessage(null);
+    setSavedSummary(null);
     setParsing(true);
 
     try {
@@ -157,16 +166,33 @@ export function AiAssistantPage() {
 
   async function handleSaveBatch() {
     setError(null);
-    setSuccessMessage(null);
+    setSavedSummary(null);
     setSaving(true);
 
     try {
       const response = await applyBatchWithAiService(draftJobs);
+      const clients = [...new Set(draftJobs.map((job) => job.clientName?.trim()).filter((name): name is string => Boolean(name)))];
+      const estimatedAmounts = draftJobs.map((job) => {
+        if (job.expectedIncome !== null) return job.expectedIncome;
+        if (job.hourlyRate === null) return null;
+        const workedMinutes = job.workdays.reduce((total, workday) => {
+          const preview = previewWorkday(workday.startTime, workday.endTime, workday.breakMinutes);
+          return total + (preview.minutes ?? 0);
+        }, 0);
+        return job.hourlyRate * workedMinutes / 60;
+      });
+      const availableAmounts = estimatedAmounts.filter((amount): amount is number => amount !== null);
       setDraftJobs([]);
       setPromptText('');
-      setSuccessMessage(
-        `Se ${response.createdCount === 1 ? 'creó 1 trabajo' : `crearon ${response.createdCount} trabajos`} con sus jornadas y cobros.`
-      );
+      setSavedSummary({
+        createdCount: response.createdCount,
+        clients,
+        workdaysCount: draftJobs.reduce((total, job) => total + job.workdays.length, 0),
+        paymentsCount: draftJobs.reduce((total, job) => total + job.payments.length, 0),
+        expectedTotal: availableAmounts.length
+          ? Number(availableAmounts.reduce((total, amount) => total + amount, 0).toFixed(2))
+          : null,
+      });
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'No se pudieron guardar los registros.');
     } finally {
@@ -175,15 +201,22 @@ export function AiAssistantPage() {
   }
 
   return (
-    <section className="form-stack" aria-label="Asistente de IA para carga en lote">
-      <article className="surface-card section-card">
-        <h2 className="section-title">Asistente de IA</h2>
-        <p className="section-caption">
+    <section className="form-stack assistant-page" aria-label="Asistente de IA para carga en lote">
+      <article className="surface-card section-card assistant-intro-card">
+        <header className="assistant-title-row">
+          <div className="assistant-title-lockup">
+            <UiIcon name="sparkles" />
+            <h2 className="section-title">Asistente de IA</h2>
+            <span className="ai-assist-badge">Autocompletado</span>
+          </div>
+          <span className="ai-assist-mode">Texto plano</span>
+        </header>
+        <p className="assistant-description">
           Describe uno o varios trabajos junto con sus jornadas y cobros en texto plano. Puedes incluir jornadas o cobros incompletos para completarlos después.
         </p>
 
         <form className="form-stack" onSubmit={handleInterpret}>
-          <label className="form-field">
+          <label className="form-field assistant-prompt-field">
             <span>Descripción en texto plano</span>
             <textarea
               className="form-input"
@@ -196,43 +229,68 @@ export function AiAssistantPage() {
             />
           </label>
 
-          <div className="quick-add-actions">
+          <div className="assistant-prompt-actions">
+            <span className="assistant-hint"><UiIcon name="info" /> Detecta trabajos, jornadas y cobros automáticamente</span>
             <button
               type="submit"
               className="button button-primary"
               disabled={parsing || saving}
             >
-              {parsing ? 'Interpretando…' : 'Interpretar con IA'}
+              <UiIcon name="sparkles" />{parsing ? 'Interpretando…' : 'Interpretar con IA'}
             </button>
           </div>
         </form>
 
         {error && <p className="feedback feedback-error" role="alert">{error}</p>}
-        {successMessage && (
-          <div className="feedback feedback-success" role="status">
-            <p>{successMessage}</p>
-            <Link className="breadcrumb-link" to="/jobs">Ver en Trabajos →</Link>
-          </div>
-        )}
       </article>
+
+      {savedSummary && (
+        <article className="surface-card assistant-success-card">
+          <div className="assistant-success-banner" role="status">
+            <UiIcon name="circleCheck" width={22} height={22} />
+            <div>
+              <strong>Se {savedSummary.createdCount === 1 ? 'creó 1 trabajo' : `crearon ${savedSummary.createdCount} trabajos`} con sus jornadas y cobros</strong>
+              <span>El borrador se guardó correctamente en tu lista de trabajos.</span>
+            </div>
+          </div>
+          <div className="assistant-summary-chips">
+            {savedSummary.clients.map((client) => (
+              <span className="assistant-summary-chip" key={client}><UiIcon name="users" />Cliente: {client}</span>
+            ))}
+            <span className="assistant-summary-chip assistant-summary-chip-green"><UiIcon name="calendar" />{savedSummary.workdaysCount} {savedSummary.workdaysCount === 1 ? 'jornada registrada' : 'jornadas registradas'}</span>
+            {savedSummary.paymentsCount > 0 && (
+              <span className="assistant-summary-chip assistant-summary-chip-amber"><UiIcon name="creditCard" />{savedSummary.paymentsCount} {savedSummary.paymentsCount === 1 ? 'cobro registrado' : 'cobros registrados'}</span>
+            )}
+            {savedSummary.expectedTotal !== null && (
+              <span className="assistant-summary-chip"><UiIcon name="tag" />Total: {savedSummary.expectedTotal.toFixed(2).replace('.', ',')} €</span>
+            )}
+          </div>
+          <footer className="assistant-success-footer">
+            <Link className="button button-secondary" to="/jobs">Ver en Trabajos <UiIcon name="arrowRight" /></Link>
+          </footer>
+        </article>
+      )}
 
       {draftJobs.length > 0 && (
         <section className="form-stack" aria-label="Vista previa del lote">
           {draftJobs.map((job, jobIndex) => (
             <article className="surface-card section-card" key={`draft-job-${jobIndex}`}>
               <header className="records-heading">
-                <h3 className="section-title">Trabajo #{jobIndex + 1}</h3>
+                <div className="assistant-draft-title">
+                  <h3 className="section-title">Trabajo #{jobIndex + 1}</h3>
+                  <span className="assistant-draft-badge">Borrador de IA</span>
+                </div>
                 <button
                   type="button"
-                  className="text-action text-action-danger"
+                  className="assistant-remove-button"
                   onClick={() => removeJobDraft(jobIndex)}
                   disabled={saving}
                 >
-                  Quitar trabajo
+                  <UiIcon name="trash" />Quitar trabajo
                 </button>
               </header>
 
-              <div className="quick-add-field-grid">
+              <div className="quick-add-field-grid assistant-job-fields">
                 <label className="form-field">
                   <span>Nombre del trabajo</span>
                   <input
@@ -272,7 +330,7 @@ export function AiAssistantPage() {
                 </label>
 
                 <label className="form-field">
-                  <span>Ingreso esperado (€)</span>
+                  <span>Ingreso acordado / esperado (€)</span>
                   <input
                     className="form-input"
                     type="number"
@@ -286,11 +344,35 @@ export function AiAssistantPage() {
                     disabled={saving}
                   />
                 </label>
+                <label className="form-field">
+                  <span>Tarifa por hora acordada / esperada (€/h)</span>
+                  <input
+                    className="form-input"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={job.hourlyRate ?? ''}
+                    onChange={(event) => {
+                      const val = event.target.value;
+                      updateJobField(jobIndex, 'hourlyRate', val === '' ? null : Number(val));
+                    }}
+                    disabled={saving}
+                  />
+                </label>
+                <label className="form-field">
+                  <span>Notas (opcional)</span>
+                  <input
+                    className="form-input"
+                    value={job.notes ?? ''}
+                    onChange={(event) => updateJobField(jobIndex, 'notes', event.target.value || null)}
+                    disabled={saving}
+                  />
+                </label>
               </div>
 
               <div className="form-stack">
                 <div className="records-heading">
-                  <h4>Jornadas ({job.workdays.length})</h4>
+                  <h4><UiIcon name="calendar" />Jornadas ({job.workdays.length})</h4>
                   <button
                     type="button"
                     className="button button-secondary"
@@ -304,10 +386,10 @@ export function AiAssistantPage() {
                 {job.workdays.map((workday, wIdx) => {
                   const calc = previewWorkday(workday.startTime, workday.endTime, workday.breakMinutes);
                   return (
-                    <div className="surface-card" key={`job-${jobIndex}-w-${wIdx}`}>
-                      <div className="quick-add-field-grid">
+                    <div className={`surface-card assistant-draft-record${calc.isIncomplete ? ' is-incomplete' : ''}`} key={`job-${jobIndex}-w-${wIdx}`}>
+                      <div className="quick-add-field-grid assistant-workday-fields">
                         <label className="form-field">
-                          <span>Fecha</span>
+                          <span className="assistant-field-label"><UiIcon name="calendar" />Fecha</span>
                           <input
                             className="form-input"
                             type="date"
@@ -321,7 +403,7 @@ export function AiAssistantPage() {
                           />
                         </label>
                         <label className="form-field">
-                          <span>Entrada</span>
+                          <span className="assistant-field-label"><UiIcon name="clock" />Entrada</span>
                           <input
                             className="form-input"
                             type="time"
@@ -335,7 +417,7 @@ export function AiAssistantPage() {
                           />
                         </label>
                         <label className="form-field">
-                          <span>Salida</span>
+                          <span className="assistant-field-label"><UiIcon name="clock" />Salida</span>
                           <input
                             className="form-input"
                             type="time"
@@ -364,20 +446,31 @@ export function AiAssistantPage() {
                             disabled={saving}
                           />
                         </label>
+                        <label className="form-field assistant-description-field">
+                          <span>Descripción (opcional)</span>
+                          <input
+                            className="form-input"
+                            value={workday.description ?? ''}
+                            onChange={(event) => updateWorkdayField(jobIndex, wIdx, { description: event.target.value || null })}
+                            disabled={saving}
+                          />
+                        </label>
                       </div>
-                      <p className="section-caption">
-                        {calc.isIncomplete || calc.minutes === null
-                          ? 'Incompleta (sin horario cerrado)'
-                          : `Duración: ${formatMinutesAsHoursAndMinutes(calc.minutes)}${calc.crossesMidnight ? ' (+1 día)' : ''}`}
-                      </p>
-                      <button
-                        type="button"
-                        className="text-action text-action-danger"
-                        onClick={() => removeWorkdayDraft(jobIndex, wIdx)}
-                        disabled={saving}
-                      >
-                        Eliminar jornada
-                      </button>
+                      <div className="assistant-record-footer">
+                        <p className={`assistant-duration-chip${calc.isIncomplete ? ' is-incomplete' : ''}`}>
+                          {calc.isIncomplete || calc.minutes === null
+                            ? 'Incompleta (sin horario cerrado)'
+                            : `Duración: ${formatMinutesAsHoursAndMinutes(calc.minutes)}${calc.crossesMidnight ? ' (+1 día)' : ''}`}
+                        </p>
+                        <button
+                          type="button"
+                          className="assistant-remove-button"
+                          onClick={() => removeWorkdayDraft(jobIndex, wIdx)}
+                          disabled={saving}
+                        >
+                          <UiIcon name="trash" />Eliminar jornada
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -385,7 +478,7 @@ export function AiAssistantPage() {
 
               <div className="form-stack">
                 <div className="records-heading">
-                  <h4>Cobros ({job.payments.length})</h4>
+                  <h4><UiIcon name="creditCard" />Cobros ({job.payments.length})</h4>
                   <button
                     type="button"
                     className="button button-secondary"
@@ -397,8 +490,8 @@ export function AiAssistantPage() {
                 </div>
 
                 {job.payments.map((payment, pIdx) => (
-                  <div className="surface-card" key={`job-${jobIndex}-p-${pIdx}`}>
-                    <div className="quick-add-field-grid">
+                  <div className="surface-card assistant-draft-record" key={`job-${jobIndex}-p-${pIdx}`}>
+                    <div className="quick-add-field-grid assistant-payment-fields">
                       <label className="form-field">
                         <span>Importe (€)</span>
                         <input
@@ -452,6 +545,16 @@ export function AiAssistantPage() {
                         </select>
                       </label>
                       <label className="form-field">
+                        <span>Fecha (opcional)</span>
+                        <input
+                          className="form-input"
+                          type="date"
+                          value={payment.date ?? ''}
+                          onChange={(event) => updatePaymentField(jobIndex, pIdx, { date: event.target.value || null })}
+                          disabled={saving}
+                        />
+                      </label>
+                      <label className="form-field">
                         <span>Concepto / notas</span>
                         <input
                           className="form-input"
@@ -465,26 +568,28 @@ export function AiAssistantPage() {
                         />
                       </label>
                     </div>
-                    <p className="section-caption">
+                    <div className="assistant-record-footer">
+                      <p className={`assistant-duration-chip${payment.amount === null || payment.amount <= 0 ? ' is-incomplete' : ''}`}>
                       {payment.amount === null || payment.amount <= 0
                         ? 'Cobro incompleto (sin importe)'
                         : 'Cobro con importe'}
-                    </p>
-                    <button
-                      type="button"
-                      className="text-action text-action-danger"
-                      onClick={() => removePaymentDraft(jobIndex, pIdx)}
-                      disabled={saving}
-                    >
-                      Eliminar cobro
-                    </button>
+                      </p>
+                      <button
+                        type="button"
+                        className="assistant-remove-button"
+                        onClick={() => removePaymentDraft(jobIndex, pIdx)}
+                        disabled={saving}
+                      >
+                        <UiIcon name="trash" />Eliminar cobro
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             </article>
           ))}
 
-          <div className="quick-add-actions">
+          <div className="assistant-save-bar">
             <button
               type="button"
               className="button button-secondary"
@@ -499,7 +604,7 @@ export function AiAssistantPage() {
               onClick={() => void handleSaveBatch()}
               disabled={saving}
             >
-              {saving ? 'Guardando…' : 'Guardar todo'}
+              <UiIcon name="check" />{saving ? 'Guardando…' : 'Guardar todo'}
             </button>
           </div>
         </section>

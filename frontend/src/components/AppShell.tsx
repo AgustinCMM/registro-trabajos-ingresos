@@ -111,12 +111,12 @@ export function AppShell({ children }: AppShellProps) {
           >
             <NavIcon kind="work" />Trabajos
           </NavLink>
-          <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
+          {/* <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
             <NavIcon kind="clients" />Clientes<span className="sidebar-soon">Próximo</span>
           </span>
           <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
             <NavIcon kind="payments" />Cobros<span className="sidebar-soon">Próximo</span>
-          </span>
+          </span> */}
           {isAdmin && (
             <NavLink to="/admin" onClick={() => setIsMenuOpen(false)} className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
               <NavIcon kind="admin" />Administración

@@ -5,6 +5,7 @@ import {
   type AiFormTarget,
   type ParsedFormFields,
 } from '../services/ai.service';
+import { UiIcon } from './UiIcon';
 
 interface AiFormAssistBoxProps<T extends ParsedFormFields> {
   target: AiFormTarget;
@@ -56,7 +57,14 @@ export function AiFormAssistBox<T extends ParsedFormFields>({
 
   return (
     <div className="form-field ai-assist-box">
-      <span>Asistente con IA (texto plano)</span>
+      <div className="ai-assist-heading">
+        <div className="ai-assist-title">
+          <UiIcon name="sparkles" />
+          <strong>Asistente con IA</strong>
+          <span className="ai-assist-badge">Autocompletado</span>
+        </div>
+        <span className="ai-assist-mode">Texto plano</span>
+      </div>
       <textarea
         className="form-input"
         rows={2}
@@ -69,12 +77,13 @@ export function AiFormAssistBox<T extends ParsedFormFields>({
       <div className="ai-assist-actions">
         <button
           type="button"
-          className="button button-secondary"
+          className="button button-primary"
           onClick={() => void handleFillWithAi()}
           disabled={disabled || loading}
         >
-          {loading ? 'Interpretando…' : 'Completar con IA'}
+          <UiIcon name="sparkles" />{loading ? 'Interpretando…' : 'Completar con IA'}
         </button>
+        <span className="ai-assist-hint"><UiIcon name="info" /> Rellena los campos automáticamente</span>
       </div>
       {statusMessage && <p className="feedback feedback-success" role="status">{statusMessage}</p>}
       {error && <p className="feedback feedback-error" role="alert">{error}</p>}

@@ -21,6 +21,7 @@ export interface SecondaryJobMetrics {
   pendingPaymentsAmount: number;
   remainingExpectedIncome: number | null;
   estimatedHourlyYield: number | null;
+  expectedIncomeFromHourlyRate: number | null;
 }
 
 // Jornada laboral (puede tener datos incompletos y cruzar medianoche)

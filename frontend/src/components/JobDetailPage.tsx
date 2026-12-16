@@ -103,6 +103,23 @@ export function JobDetailPage() {
   }
 
   const hasAgreedAmounts = job.expectedIncome !== null || job.hourlyRate !== null;
+  const estimateItems = [
+    ...(job.expectedIncome !== null
+      ? [
+          { label: 'Ingreso acordado', value: formatCurrency(job.expectedIncome) },
+          { label: 'Restante acordado', value: formatCurrency(job.secondaryMetrics.remainingExpectedIncome) },
+        ]
+      : []),
+    ...(job.hourlyRate !== null
+      ? [
+          { label: 'Tarifa acordada', value: `${formatCurrency(job.hourlyRate)}/h` },
+          {
+            label: 'Total esperado según horas',
+            value: formatCurrency(job.secondaryMetrics.expectedIncomeFromHourlyRate),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <>
@@ -157,12 +174,12 @@ export function JobDetailPage() {
 
       {hasAgreedAmounts && (
         <section className="job-agreement-summary" aria-label="Importes acordados o estimados">
-          {job.expectedIncome !== null && <span>Acordado (estimado): <strong>{formatCurrency(job.expectedIncome)}</strong></span>}
-          {job.expectedIncome !== null && <span className="agreement-separator" aria-hidden="true">·</span>}
-          {job.expectedIncome !== null && <span>Pendiente: <strong>{formatCurrency(job.secondaryMetrics.pendingPaymentsAmount)}</strong></span>}
-          {job.expectedIncome !== null && <span className="agreement-separator" aria-hidden="true">·</span>}
-          {job.expectedIncome !== null && <span>Restante: <strong>{formatCurrency(job.secondaryMetrics.remainingExpectedIncome)}</strong></span>}
-          {job.hourlyRate !== null && <span>Tarifa acordada (estimada): <strong>{formatCurrency(job.hourlyRate)}/h</strong></span>}
+          {estimateItems.map((item, index) => (
+            <span className="job-agreement-item" key={item.label}>
+              {index > 0 && <span className="agreement-separator" aria-hidden="true">·</span>}
+              {item.label}: <strong>{item.value}</strong>
+            </span>
+          ))}
         </section>
       )}
 
