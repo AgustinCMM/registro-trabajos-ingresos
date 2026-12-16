@@ -5,6 +5,7 @@ import userRouter from "./src/routers/user.route";
 import jobRouter from "./src/routers/job.route";
 import workdayRouter from "./src/routers/workday.route";
 import paymentRouter from "./src/routers/payment.route";
+import aiRouter from "./src/routers/ai.route";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -39,6 +40,7 @@ app.use("/users", userRouter);
 app.use("/jobs", jobRouter);
 app.use("/workdays", workdayRouter);
 app.use("/payments", paymentRouter);
+app.use("/ai", aiRouter);
 
 // Arranque del servidor
 app.listen(PORT, () => {

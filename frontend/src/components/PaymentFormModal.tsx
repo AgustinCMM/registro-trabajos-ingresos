@@ -1,7 +1,9 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { createPaymentService, updatePaymentService } from '../services/payment.service';
+import type { ParsedPaymentFields } from '../services/ai.service';
 import type { CreatePaymentPayload, PaymentItem, PaymentMethod, PaymentStatus, UpdatePaymentPayload } from '../types/rendimium.types';
+import { AiFormAssistBox } from './AiFormAssistBox';
 
 interface PaymentFormModalProps {
   isOpen: boolean;
@@ -22,6 +24,7 @@ function localDateToIso(value: string): string {
   return new Date(`${value}T12:00:00`).toISOString();
 }
 
+// Modal para crear o editar un cobro con autocompletado por IA
 export function PaymentFormModal({ isOpen, jobId, payment, onClose, onSaved }: PaymentFormModalProps) {
   const [amount, setAmount] = useState('');
   const [status, setStatus] = useState<PaymentStatus>('PAID');
@@ -41,7 +44,18 @@ export function PaymentFormModal({ isOpen, jobId, payment, onClose, onSaved }: P
     setError(null);
   }, [isOpen, payment]);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  // Aplica los campos detectados por el asistente sin sobrescribir campos ausentes
+  function handleApplyAiFields(fields: ParsedPaymentFields) {
+    if (fields.amount !== null && fields.amount !== undefined) {
+      setAmount(String(fields.amount));
+    }
+    if (fields.status) setStatus(fields.status);
+    if (fields.method) setMethod(fields.method);
+    if (fields.date) setDate(fields.date);
+    if (fields.notes) setNotes(fields.notes);
+  }
+
+  async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsedAmount = amount.trim() === '' ? null : Number(amount);
     if (parsedAmount !== null && (!Number.isFinite(parsedAmount) || parsedAmount < 0)) {
@@ -94,6 +108,12 @@ export function PaymentFormModal({ isOpen, jobId, payment, onClose, onSaved }: P
           <button type="button" className="modal-close-button" onClick={onClose} disabled={saving} aria-label="Cerrar ventana">×</button>
         </header>
         <form className="quick-add-form" onSubmit={handleSubmit}>
+          <AiFormAssistBox<ParsedPaymentFields>
+            target="payment"
+            placeholder="Ej. Cobro pendiente de 450 € por transferencia, anticipo"
+            disabled={saving}
+            onApplyFields={handleApplyAiFields}
+          />
           <div className="quick-add-field-grid">
             <label className="form-field">
               <span>Importe (€)</span>

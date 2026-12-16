@@ -1,8 +1,10 @@
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { createWorkdayService, updateWorkdayService } from '../services/workday.service';
+import type { ParsedWorkdayFields } from '../services/ai.service';
 import type { CreateWorkdayPayload, UpdateWorkdayPayload, WorkdayItem } from '../types/rendimium.types';
 import { formatMinutesAsHoursAndMinutes } from '../utils/time.util';
+import { AiFormAssistBox } from './AiFormAssistBox';
 
 interface WorkdayFormModalProps {
   isOpen: boolean;
@@ -37,6 +39,7 @@ function todayInputValue(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+// Modal para crear o editar una jornada con autocompletado por IA
 export function WorkdayFormModal({ isOpen, jobId, workday, onClose, onSaved }: WorkdayFormModalProps) {
   const [workDate, setWorkDate] = useState('');
   const [startTime, setStartTime] = useState('');
@@ -56,6 +59,17 @@ export function WorkdayFormModal({ isOpen, jobId, workday, onClose, onSaved }: W
     setError(null);
   }, [isOpen, workday]);
 
+  // Aplica los campos extraídos del texto plano para actualizar también la vista previa de duración
+  function handleApplyAiFields(fields: ParsedWorkdayFields) {
+    if (fields.workDate) setWorkDate(fields.workDate);
+    if (fields.startTime) setStartTime(fields.startTime);
+    if (fields.endTime) setEndTime(fields.endTime);
+    if (fields.breakMinutes !== null && fields.breakMinutes !== undefined) {
+      setBreakMinutes(String(fields.breakMinutes));
+    }
+    if (fields.description) setDescription(fields.description);
+  }
+
   const preview = useMemo(() => {
     if (!startTime || !endTime) return { minutes: null as number | null, crossesMidnight: false, error: null as string | null };
     const [startHour, startMinute] = startTime.split(':').map(Number);
@@ -71,7 +85,7 @@ export function WorkdayFormModal({ isOpen, jobId, workday, onClose, onSaved }: W
     return { minutes, crossesMidnight, error: null };
   }, [startTime, endTime, breakMinutes]);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(preview.error);
     if (preview.error) return;
@@ -116,6 +130,12 @@ export function WorkdayFormModal({ isOpen, jobId, workday, onClose, onSaved }: W
           <button type="button" className="modal-close-button" onClick={onClose} disabled={saving} aria-label="Cerrar ventana">×</button>
         </header>
         <form className="quick-add-form" onSubmit={handleSubmit}>
+          <AiFormAssistBox<ParsedWorkdayFields>
+            target="workday"
+            placeholder="Ej. Ayer de 22:00 a 06:30 con 30 min de descanso, montaje"
+            disabled={saving}
+            onApplyFields={handleApplyAiFields}
+          />
           <label className="form-field">
             <span>Fecha (opcional)</span>
             <input className="form-input" type="date" value={workDate} onChange={(event) => setWorkDate(event.target.value)} />

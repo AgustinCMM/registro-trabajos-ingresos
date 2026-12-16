@@ -1,7 +1,9 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { createJobService, updateJobService } from '../services/job.service';
+import type { ParsedJobFields } from '../services/ai.service';
 import type { JobItem, JobType } from '../types/rendimium.types';
+import { AiFormAssistBox } from './AiFormAssistBox';
 
 interface JobFormModalProps {
   isOpen: boolean;
@@ -10,6 +12,7 @@ interface JobFormModalProps {
   job?: JobItem;
 }
 
+// Modal para crear o editar un trabajo con soporte de autocompletado por IA
 export function JobFormModal({ isOpen, onClose, onSaved, job }: JobFormModalProps) {
   const [title, setTitle] = useState('');
   const [type, setType] = useState<JobType>('PROJECT');
@@ -31,7 +34,21 @@ export function JobFormModal({ isOpen, onClose, onSaved, job }: JobFormModalProp
     setError(null);
   }, [isOpen, job]);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  // Aplica únicamente los campos detectados por el asistente sin borrar otros valores
+  function handleApplyAiFields(fields: ParsedJobFields) {
+    if (fields.title) setTitle(fields.title);
+    if (fields.type) setType(fields.type);
+    if (fields.clientName) setClientName(fields.clientName);
+    if (fields.expectedIncome !== null && fields.expectedIncome !== undefined) {
+      setExpectedIncome(String(fields.expectedIncome));
+    }
+    if (fields.hourlyRate !== null && fields.hourlyRate !== undefined) {
+      setHourlyRate(String(fields.hourlyRate));
+    }
+    if (fields.notes) setNotes(fields.notes);
+  }
+
+  async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     const cleanTitle = title.trim();
@@ -85,6 +102,12 @@ export function JobFormModal({ isOpen, onClose, onSaved, job }: JobFormModalProp
           <button type="button" className="modal-close-button" onClick={onClose} disabled={saving} aria-label="Cerrar ventana">×</button>
         </header>
         <form className="quick-add-form" onSubmit={handleSubmit}>
+          <AiFormAssistBox<ParsedJobFields>
+            target="job"
+            placeholder="Ej. Servicio de diseño web para Estudio Norte por 1200 € o 35 €/h"
+            disabled={saving}
+            onApplyFields={handleApplyAiFields}
+          />
           <label className="form-field">
             <span>Nombre del trabajo</span>
             <input className="form-input" value={title} onChange={(event) => setTitle(event.target.value)} required autoFocus />
