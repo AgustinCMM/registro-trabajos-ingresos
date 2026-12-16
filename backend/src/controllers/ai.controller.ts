@@ -8,14 +8,15 @@ import {
   parseFormTextService,
 } from "../services/ai.service";
 
+// Extrae código HTTP de errores propios (statusCode) o del SDK de Groq (status)
 function getErrorStatus(error: unknown): number {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "statusCode" in error &&
-    typeof error.statusCode === "number"
-  ) {
-    return error.statusCode;
+  if (typeof error === "object" && error !== null) {
+    if ("statusCode" in error && typeof error.statusCode === "number") {
+      return error.statusCode;
+    }
+    if ("status" in error && typeof error.status === "number") {
+      return error.status;
+    }
   }
   return 500;
 }

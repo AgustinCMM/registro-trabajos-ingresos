@@ -1,4 +1,5 @@
 // Extrae uno o varios trabajos con sus jornadas y cobros desde texto plano usando Groq.
+
 import Groq from "groq-sdk";
 
 export type BatchJobType = "EVENT" | "PROJECT" | "EMPLOYMENT" | "SERVICE";
@@ -36,25 +37,59 @@ export interface ParsedBatchPayload {
   jobs?: ParsedBatchJob[];
 }
 
-// Construye las instrucciones para extraer múltiples trabajos con jornadas y cobros
+// Instrucciones concisas para evitar fallos de validación estricta en respuestas largas
 function buildBatchSystemPrompt(): string {
   return [
-    "Eres un extractor estructurado para Rendimium. Devuelve ÚNICAMENTE un objeto JSON válido sin markdown ni texto adicional.",
-    "Estructura esperada: { \"jobs\": [ { \"title\": string|null, \"type\": \"EVENT\"|\"PROJECT\"|\"EMPLOYMENT\"|\"SERVICE\"|null, \"clientName\": string|null, \"expectedIncome\": number|null, \"hourlyRate\": number|null, \"notes\": string|null, \"workdays\": [ { \"workDate\": \"YYYY-MM-DD\"|null, \"startTime\": \"HH:MM\"|null, \"endTime\": \"HH:MM\"|null, \"breakMinutes\": number|null, \"description\": string|null } ], \"payments\": [ { \"amount\": number|null, \"status\": \"PENDING\"|\"PAID\"|\"CANCELLED\"|null, \"method\": \"CASH\"|\"TRANSFER\"|null, \"date\": \"YYYY-MM-DD\"|null, \"notes\": string|null } ] } ] }.",
-    "Conserva cada jornada y cada cobro mencionado aunque estén incompletos (por ejemplo sin fecha, sin horas o sin importe), usando null en los campos ausentes o ambiguos.",
-    "No inventes datos que no aparezcan en el texto.",
-  ].join(" ");
+    "Convierte el texto del usuario en un objeto JSON válido con la clave \"jobs\".",
+    "Cada elemento de \"jobs\" tiene: title (string|null), type (\"EVENT\"|\"PROJECT\"|\"EMPLOYMENT\"|\"SERVICE\"|null), clientName (string|null), expectedIncome (number|null), hourlyRate (number|null), notes (string|null), workdays (array de { workDate: \"YYYY-MM-DD\"|null, startTime: \"HH:MM\"|null, endTime: \"HH:MM\"|null, breakMinutes: number|null, description: string|null }), payments (array de { amount: number|null, status: \"PENDING\"|\"PAID\"|\"CANCELLED\"|null, method: \"CASH\"|\"TRANSFER\"|null, date: \"YYYY-MM-DD\"|null, notes: string|null }).",
+    "Conserva jornadas y cobros aunque estén incompletos usando null en los campos que falten. No inventes datos ni añadas texto fuera del JSON.",
+  ].join("\n");
 }
 
-// Aísla el objeto JSON si el modelo incluye texto introductorio o de cierre
+// Extrae el primer objeto JSON completo respetando cadenas y secuencias de escape
 function extractJsonObject(rawContent: string): string {
-  const trimmed = rawContent.trim();
-  const start = trimmed.indexOf("{");
-  const end = trimmed.lastIndexOf("}");
-  if (start === -1 || end === -1 || end <= start) {
+  const start = rawContent.indexOf("{");
+  if (start === -1) {
     throw new Error("La respuesta de IA no contiene un JSON válido.");
   }
-  return trimmed.slice(start, end + 1);
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = start; i < rawContent.length; i += 1) {
+    const ch = rawContent[i];
+
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+
+    if (ch === "\\" && inString) {
+      escaped = true;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+
+    if (inString) {
+      continue;
+    }
+
+    if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return rawContent.slice(start, i + 1);
+      }
+    }
+  }
+
+  throw new Error("La respuesta de IA devolvió un JSON incompleto.");
 }
 
 // Invoca a Groq para convertir un prompt en texto plano en trabajos con jornadas y cobros
