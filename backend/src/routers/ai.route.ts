@@ -1,10 +1,17 @@
+// Rutas protegidas del asistente de IA.
+
 import { Router } from "express";
-import { parseFormController } from "../controllers/ai.controller";
 import { validateUserToken } from "../middlewares/token.middleware";
+import {
+  applyBatchController,
+  parseBatchController,
+  parseFormController,
+} from "../controllers/ai.controller";
 
 const router = Router();
 
-// Endpoint autenticado para autocompletar formularios desde texto plano
 router.post("/parse-form", validateUserToken, parseFormController);
+router.post("/parse-batch", validateUserToken, parseBatchController);
+router.post("/apply-batch", validateUserToken, applyBatchController);
 
 export default router;

@@ -1,5 +1,4 @@
 // Extrae uno o varios trabajos con sus jornadas y cobros desde texto plano usando Groq.
-
 import Groq from "groq-sdk";
 
 export type BatchJobType = "EVENT" | "PROJECT" | "EMPLOYMENT" | "SERVICE";

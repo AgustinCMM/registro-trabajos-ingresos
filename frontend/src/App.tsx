@@ -6,6 +6,7 @@ import { ForgotPasswordPage } from './components/ForgotPasswordPage';
 import { ResetPasswordPage } from './components/ResetPasswordPage';
 import { DashboardPage } from './components/DashboardPage';
 import { JobDetailPage } from './components/JobDetailPage';
+import { AiAssistantPage } from './components/AiAssistantPage';
 import { ProfilePage } from './components/ProfilePage';
 import { AdminPage } from './components/AdminPage';
 import { AppShell } from './components/AppShell';
@@ -44,6 +45,14 @@ export function App() {
           element={
             <PrivateRoute>
               <JobDetailPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/assistant"
+          element={
+            <PrivateRoute>
+              <AiAssistantPage />
             </PrivateRoute>
           }
         />

@@ -32,6 +32,7 @@ export function AppShell({ children }: AppShellProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pageTitles: Record<string, string> = {
     '/dashboard': 'Panel',
+    '/assistant': 'Asistente IA',
     '/profile': 'Mi perfil',
     '/admin': 'Administración',
   };
@@ -121,9 +122,13 @@ export function AppShell({ children }: AppShellProps) {
               <NavIcon kind="admin" />Administración
             </NavLink>
           )}
-          <span className="sidebar-disabled" aria-disabled="true" title="Disponible más adelante">
-            <NavIcon kind="assistant" />Asistente IA<span className="sidebar-soon">Próximo</span>
-          </span>
+          <NavLink
+            to="/assistant"
+            onClick={() => setIsMenuOpen(false)}
+            className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
+          >
+            <NavIcon kind="assistant" />Asistente IA
+          </NavLink>
         </nav>
 
         <div className="sidebar-spacer" />
