@@ -27,6 +27,22 @@ function getJobTypeLabel(type: JobType): string {
   return 'Proyecto';
 }
 
+function getJobStartDateLabel(job: JobItem): string {
+  const timestamps = job.workdays
+    .map((workday) => workday.workDate ?? workday.startTime)
+    .filter((value): value is string => Boolean(value))
+    .map((value) => new Date(value).getTime())
+    .filter((ts) => Number.isFinite(ts));
+
+  const startTs = timestamps.length > 0 ? Math.min(...timestamps) : new Date(job.createdAt).getTime();
+  if (!Number.isFinite(startTs)) return '—';
+  return new Date(startTs).toLocaleDateString('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
 export function JobDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -138,12 +154,19 @@ export function JobDetailPage() {
       : []),
   ];
 
+  const startDateLabel = getJobStartDateLabel(job);
+  const workdaysSummary = `${job.workdays.length} ${job.workdays.length === 1 ? 'jornada' : 'jornadas'}`;
+  const paymentsSummary = `${job.payments.length} ${job.payments.length === 1 ? 'ingreso' : 'ingresos'}`;
+
   return (
     <>
       <header className="detail-header detail-header-corrected">
         <div className="detail-heading-main">
           <Link className="breadcrumb-link" to="/jobs">← Trabajos</Link>
           <h2 className="page-title">{job.title}</h2>
+          <p className="detail-subtitle">
+            Inicio {startDateLabel} · {workdaysSummary} · {paymentsSummary}
+          </p>
           <div className="detail-meta-line">
             <span className={`status-badge job-type-pill job-type-${job.type.toLowerCase()}`}>{getJobTypeLabel(job.type)}</span>
             <span className={`status-badge ${job.status === 'COMPLETED' ? 'status-complete' : 'status-pending'}`}>

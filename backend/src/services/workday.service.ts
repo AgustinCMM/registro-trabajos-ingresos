@@ -227,8 +227,14 @@ export async function updateWorkdayService(
     return { status: 400, message: breakCheck.error };
   }
 
+  const hasTimingUpdate =
+    input.startTime !== undefined || input.endTime !== undefined;
   const explicitMinutes =
-    input.minutes !== undefined ? input.minutes : existing.minutes;
+    input.minutes !== undefined
+      ? input.minutes
+      : hasTimingUpdate
+        ? null
+        : existing.minutes;
 
   const timing = resolveWorkdayTiming({
     startTime,

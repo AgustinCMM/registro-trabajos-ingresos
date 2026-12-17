@@ -23,7 +23,9 @@ export type UiIconName =
   | 'users'
   | 'creditCard'
   | 'tag'
-  | 'arrowRight';
+  | 'arrowRight'
+  | 'arrowUpDown'
+  | 'arrowDown';
 
 interface UiIconProps extends SVGProps<SVGSVGElement> {
   name: UiIconName;
@@ -53,6 +55,8 @@ const iconPaths: Record<UiIconName, ReactNode> = {
   creditCard: <><rect width="20" height="14" x="2" y="5" rx="2" /><path d="M2 10h20" /></>,
   tag: <><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" /></>,
   arrowRight: <><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></>,
+  arrowUpDown: <><path d="m21 16-4 4-4-4" /><path d="M17 20V4" /><path d="m3 8 4-4 4 4" /><path d="M7 4v16" /></>,
+  arrowDown: <><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></>,
 };
 
 const smallIcons: UiIconName[] = [
@@ -68,7 +72,16 @@ export function UiIcon({ name, ...props }: UiIconProps) {
       viewBox="0 0 24 24"
       fill={name === 'dot' ? 'currentColor' : 'none'}
       stroke={name === 'dot' ? 'none' : 'currentColor'}
-      strokeWidth={name === 'edit' || name === 'clock' || name === 'euro' || name === 'bolt' ? 1.75 : 2}
+      strokeWidth={
+        name === 'edit' ||
+        name === 'clock' ||
+        name === 'euro' ||
+        name === 'bolt' ||
+        name === 'arrowUpDown' ||
+        name === 'arrowDown'
+          ? 1.75
+          : 2
+      }
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

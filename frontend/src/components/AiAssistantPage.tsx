@@ -313,8 +313,8 @@ export function AiAssistantPage() {
                     disabled={saving}
                   >
                     <option value="EMPLOYMENT">Asalariado</option>
-                    <option value="PROJECT">Proyecto</option>
                     <option value="EVENT">Evento</option>
+                    <option value="PROJECT">Proyecto</option>
                     <option value="SERVICE">Servicio</option>
                   </select>
                 </label>
@@ -516,7 +516,7 @@ export function AiAssistantPage() {
                         <span>Estado</span>
                         <select
                           className="form-input"
-                          value={payment.status}
+                          value={payment.status === 'CANCELLED' ? 'PENDING' : payment.status}
                           onChange={(event) =>
                             updatePaymentField(jobIndex, pIdx, {
                               status: event.target.value as BatchPaymentStatus,
@@ -524,9 +524,8 @@ export function AiAssistantPage() {
                           }
                           disabled={saving}
                         >
-                          <option value="PAID">Recibido</option>
                           <option value="PENDING">Pendiente</option>
-                          <option value="CANCELLED">Anulado</option>
+                          <option value="PAID">Recibido</option>
                         </select>
                       </label>
                       <label className="form-field">

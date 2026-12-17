@@ -110,8 +110,8 @@ function JobFormModalContent({
             <span>Tipo de trabajo</span>
             <select className="form-input" value={type} onChange={(event) => setType(event.target.value as JobType)}>
               <option value="EMPLOYMENT">Asalariado</option>
-              <option value="PROJECT">Proyecto</option>
               <option value="EVENT">Evento</option>
+              <option value="PROJECT">Proyecto</option>
               <option value="SERVICE">Servicio</option>
             </select>
           </label>

@@ -66,6 +66,19 @@ interface DashboardPageProps {
   jobsOnly?: boolean;
 }
 
+type JobSortField =
+  | 'clientName'
+  | 'status'
+  | 'date'
+  | 'createdAt'
+  | 'hours'
+  | 'income'
+  | 'title'
+  | 'yield'
+  | 'type';
+
+type SortDirection = 'desc' | 'asc';
+
 export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
   const navigate = useNavigate();
   const { currentUser: user } = useCurrentUser();
@@ -76,6 +89,8 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COMPLETE'>('ALL');
   const [typeFilter, setTypeFilter] = useState<'ALL' | JobType>('ALL');
+  const [sortField, setSortField] = useState<JobSortField>('date');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [showAllMonths, setShowAllMonths] = useState(false);
   const [showAllJobs, setShowAllJobs] = useState(false);
@@ -198,7 +213,7 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
   const filteredJobs = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
 
-    return jobs.filter((job) => {
+    const filtered = jobs.filter((job) => {
       const isComplete = job.status === 'COMPLETED';
       if (statusFilter === 'PENDING' && isComplete) {
         return false;
@@ -219,7 +234,54 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
 
       return true;
     });
-  }, [jobs, searchQuery, statusFilter, typeFilter]);
+
+    const factor = sortDirection === 'asc' ? 1 : -1;
+
+    return [...filtered].sort((a, b) => {
+      if (sortField === 'date') {
+        const aTs = new Date(a.sortAnchorDate).getTime() || 0;
+        const bTs = new Date(b.sortAnchorDate).getTime() || 0;
+        return (aTs - bTs) * factor;
+      }
+      if (sortField === 'createdAt') {
+        const aTs = new Date(a.createdAt).getTime() || 0;
+        const bTs = new Date(b.createdAt).getTime() || 0;
+        return (aTs - bTs) * factor;
+      }
+      if (sortField === 'title') {
+        return a.title.localeCompare(b.title, 'es', { sensitivity: 'base' }) * factor;
+      }
+      if (sortField === 'clientName') {
+        const aClient = a.clientName?.trim() ?? '';
+        const bClient = b.clientName?.trim() ?? '';
+        if (!aClient && !bClient) return 0;
+        if (!aClient) return 1;
+        if (!bClient) return -1;
+        return aClient.localeCompare(bClient, 'es', { sensitivity: 'base' }) * factor;
+      }
+      if (sortField === 'type') {
+        return formatJobType(a.type).localeCompare(formatJobType(b.type), 'es', { sensitivity: 'base' }) * factor;
+      }
+      if (sortField === 'status') {
+        const aLabel = a.status === 'COMPLETED' ? 'Completo' : 'Pendiente';
+        const bLabel = b.status === 'COMPLETED' ? 'Completo' : 'Pendiente';
+        return aLabel.localeCompare(bLabel, 'es', { sensitivity: 'base' }) * factor;
+      }
+      if (sortField === 'hours') {
+        return (a.metrics.workedMinutes - b.metrics.workedMinutes) * factor;
+      }
+      if (sortField === 'income') {
+        return (a.metrics.concreteIncome - b.metrics.concreteIncome) * factor;
+      }
+
+      const aYield = a.metrics.hourlyYield;
+      const bYield = b.metrics.hourlyYield;
+      if (aYield === null && bYield === null) return 0;
+      if (aYield === null) return 1;
+      if (bYield === null) return -1;
+      return (aYield - bYield) * factor;
+    });
+  }, [jobs, searchQuery, statusFilter, typeFilter, sortField, sortDirection]);
 
   async function handleQuickAddSuccess(createdJob?: JobItem) {
     try {
@@ -369,8 +431,8 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
             >
               <option value="ALL">Todos</option>
               <option value="EMPLOYMENT">Asalariados</option>
-              <option value="PROJECT">Proyectos</option>
               <option value="EVENT">Eventos</option>
+              <option value="PROJECT">Proyectos</option>
               <option value="SERVICE">Servicios</option>
             </select>
             <UiIcon className="jobs-filter-chevron" name="chevronDown" />
@@ -384,8 +446,8 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
               aria-label="Filtrar por estado"
             >
               <option value="ALL">Todos</option>
-              <option value="PENDING">Pendiente</option>
               <option value="COMPLETE">Completo</option>
+              <option value="PENDING">Pendiente</option>
             </select>
             <UiIcon className="jobs-filter-chevron" name="chevronDown" />
           </label>
@@ -400,6 +462,37 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
               aria-label="Buscar trabajos por nombre"
             />
           </label>
+          <div className="jobs-sort-group">
+            <label className="jobs-filter jobs-sort-filter">
+              <span><UiIcon name="arrowUpDown" /> Ordenar:</span>
+              <select
+                className="input-control"
+                value={sortField}
+                onChange={(e) => setSortField(e.target.value as JobSortField)}
+                aria-label="Ordenar trabajos por"
+              >
+                <option value="clientName">Cliente</option>
+                <option value="status">Estado</option>
+                <option value="date">Fecha</option>
+                <option value="createdAt">Fecha de creación</option>
+                <option value="hours">Horas</option>
+                <option value="income">Ingresos</option>
+                <option value="title">Nombre</option>
+                <option value="yield">Rendimiento</option>
+                <option value="type">Tipo</option>
+              </select>
+              <UiIcon className="jobs-filter-chevron" name="chevronDown" />
+            </label>
+            <button
+              type="button"
+              className="jobs-sort-direction-button"
+              onClick={() => setSortDirection((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+              aria-label={sortDirection === 'desc' ? 'Orden descendente, cambiar a ascendente' : 'Orden ascendente, cambiar a descendente'}
+              title={sortDirection === 'desc' ? 'Orden descendente (clic para ascendente)' : 'Orden ascendente (clic para descendente)'}
+            >
+              <UiIcon name="arrowDown" className={`sort-direction-icon${sortDirection === 'asc' ? ' is-ascending' : ''}`} />
+            </button>
+          </div>
         </div>
 
         {filteredJobs.length === 0 ? (
@@ -408,7 +501,7 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
           </p>
         ) : (
           <div className="jobs-card-list">
-            {(showAllJobs ? filteredJobs : filteredJobs.slice(0, jobsVisibleByDefault)).map((job) => (
+            {(jobsOnly || showAllJobs ? filteredJobs : filteredJobs.slice(0, jobsVisibleByDefault)).map((job) => (
               <article
                 key={job.id}
                 className="job-overview-card"
@@ -451,7 +544,7 @@ export function DashboardPage({ jobsOnly = false }: DashboardPageProps) {
             ))}
           </div>
         )}
-        {filteredJobs.length > jobsVisibleByDefault && (
+        {!jobsOnly && filteredJobs.length > jobsVisibleByDefault && (
           <button type="button" className="month-summary-more jobs-show-more" onClick={() => setShowAllJobs((showing) => !showing)}>
             {showAllJobs ? 'Mostrar menos' : 'Mostrar más'}
             <svg className={`expand-chevron${showAllJobs ? ' is-expanded' : ''}`} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

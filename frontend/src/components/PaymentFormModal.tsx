@@ -33,7 +33,9 @@ function PaymentFormModalContent({
   const [amount, setAmount] = useState(
     payment?.amount == null ? '' : String(payment.amount)
   );
-  const [status, setStatus] = useState<PaymentStatus>(payment?.status ?? 'PAID');
+  const [status, setStatus] = useState<PaymentStatus>(
+    payment?.status === 'PAID' || payment?.status === 'PENDING' ? payment.status : 'PAID'
+  );
   const [method, setMethod] = useState<PaymentMethod | ''>(payment?.method ?? '');
   const [date, setDate] = useState(
     dateInputValue(payment?.paidAt ?? payment?.dueDate ?? null)
@@ -47,7 +49,7 @@ function PaymentFormModalContent({
     if (fields.amount !== null && fields.amount !== undefined) {
       setAmount(String(fields.amount));
     }
-    if (fields.status) setStatus(fields.status);
+    if (fields.status && fields.status !== 'CANCELLED') setStatus(fields.status);
     if (fields.method) setMethod(fields.method);
     if (fields.date) setDate(fields.date);
     if (fields.notes) setNotes(fields.notes);
@@ -119,9 +121,8 @@ function PaymentFormModalContent({
             <label className="form-field">
               <span>Estado</span>
               <select className="form-input" value={status} onChange={(event) => setStatus(event.target.value as PaymentStatus)}>
-                <option value="PAID">Recibido</option>
                 <option value="PENDING">Pendiente</option>
-                <option value="CANCELLED">Anulado</option>
+                <option value="PAID">Recibido</option>
               </select>
             </label>
           </div>
